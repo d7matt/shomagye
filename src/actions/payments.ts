@@ -35,11 +35,28 @@ export async function requireFinanceActor() {
     .single();
 
   if (profileError || !profile) {
+    console.error("FinanceActor Error: Profile not found or query failed.", {
+      userId: user.id,
+      profileError,
+    });
     throw new Error("Unauthorized: Profile not found.");
   }
 
   const actor = profile as unknown as FinanceActorProfile;
+  if (!actor.school_id) {
+    console.error("FinanceActor Error: Missing school_id for user.", {
+      userId: user.id,
+      profile,
+    });
+    throw new Error("Forbidden: User profile is missing school_id.");
+  }
+
   if (!actor.is_active || !ALLOWED_ROLES.has(actor.role)) {
+    console.error("FinanceActor Error: Insufficient permissions.", {
+      userId: user.id,
+      role: actor.role,
+      is_active: actor.is_active,
+    });
     throw new Error("Forbidden: Insufficient permissions for payments overview.");
   }
 
@@ -194,7 +211,9 @@ export async function getPaymentsOverviewData(): Promise<PaymentsOverviewData> {
     console.error("getPaymentsOverviewData error:", err);
     return {
       ...emptyResult,
-      error: "Failed to load payments.",
+      error: err.message?.includes("missing school_id")
+        ? "Your account is not linked to a school."
+        : "Failed to load payments.",
     };
   }
 }
