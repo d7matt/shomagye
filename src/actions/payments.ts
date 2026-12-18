@@ -164,11 +164,11 @@ export async function getPaymentsOverviewData(): Promise<PaymentsOverviewData> {
     let totalCollected = 0;
     const channelTotals = { schoolpay: 0, momo_pay: 0, cash: 0, bank: 0 };
 
-    const formattedTransactions: LedgerTransactionRow[] = (ledgerEntries ?? []).map((entry: any) => {
+    const formattedTransactions: LedgerTransactionRow[] = (ledgerEntries ?? []).map((entry: Record<string, unknown>) => {
       const amt = Number(entry.amount_ugx ?? 0);
       totalCollected += amt;
 
-      const ch = (entry.channel ?? "").toLowerCase();
+      const ch = String(entry.channel ?? "").toLowerCase();
       if (ch === "schoolpay") {
         channelTotals.schoolpay += amt;
       } else if (ch === "momo_pay" || ch === "momo" || ch === "mtn_momo" || ch === "airtel_money") {
@@ -179,16 +179,17 @@ export async function getPaymentsOverviewData(): Promise<PaymentsOverviewData> {
         channelTotals.bank += amt;
       }
 
-      const studentObj = Array.isArray(entry.students) ? entry.students[0] : entry.students;
+      const studentData = entry.students as { full_name?: string | null; admission_no?: string | null } | { full_name?: string | null; admission_no?: string | null }[] | null | undefined;
+      const studentObj = Array.isArray(studentData) ? studentData[0] : studentData;
 
       return {
-        id: entry.id,
-        created_at: entry.created_at,
-        channel: entry.channel ?? "cash",
+        id: String(entry.id ?? ""),
+        created_at: String(entry.created_at ?? new Date().toISOString()),
+        channel: String(entry.channel ?? "cash"),
         amount_ugx: amt,
-        reference_no: entry.reference_no,
-        payer_name: entry.payer_name,
-        status: entry.status ?? "completed",
+        reference_no: entry.reference_no as string | null,
+        payer_name: entry.payer_name as string | null,
+        status: String(entry.status ?? "completed"),
         student_name: studentObj?.full_name ?? null,
         student_admission_no: studentObj?.admission_no ?? null,
       };
@@ -207,23 +208,24 @@ export async function getPaymentsOverviewData(): Promise<PaymentsOverviewData> {
       openInvoicesBalance,
       recentTransactions: formattedTransactions,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const error = err as Error;
     if (
-      err?.digest?.startsWith("NEXT_") ||
-      err?.message?.includes("During prerendering") ||
-      err?.message?.includes("NEXT_HTTP_ERROR_FALLBACK") ||
-      err?.message?.includes("cookies()")
+      (err as { digest?: string })?.digest?.startsWith("NEXT_") ||
+      error?.message?.includes("During prerendering") ||
+      error?.message?.includes("NEXT_HTTP_ERROR_FALLBACK") ||
+      error?.message?.includes("cookies()")
     ) {
       throw err;
     }
     console.error("getPaymentsOverviewData error:", {
-      message: err.message,
-      code: err.code,
-      details: err.details,
+      message: error.message,
+      code: (err as { code?: string })?.code,
+      details: (err as { details?: unknown })?.details,
     });
     return {
       ...emptyResult,
-      error: err.message?.includes("missing school_id")
+      error: error.message?.includes("missing school_id")
         ? "Your account is not linked to a school."
         : "Failed to load payments.",
     };
