@@ -1,10 +1,16 @@
-export default function LoginPage() {
+import { LoginForm } from "@/components/login-form";
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const params = await searchParams;
+  const redirectTo = params.next || "/dashboard";
+
   return (
     <div className="flex min-h-screen items-center justify-center p-6">
-      <div className="w-full max-w-md space-y-4 rounded-xl border p-6 shadow-sm">
-        <h1 className="text-2xl font-bold tracking-tight">Login</h1>
-        <p className="text-sm text-muted-foreground">Please sign in to access your account.</p>
-      </div>
+      <LoginForm redirectTo={redirectTo} />
     </div>
   );
 }
