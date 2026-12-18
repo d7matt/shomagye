@@ -216,7 +216,7 @@ export async function matchSchoolpayTransaction(
 
     const { data: txData, error: txError } = await supabase
       .from("schoolpay_transactions")
-      .select("id, school_id, schoolpay_receipt_no, amount_ugx, reconciliation_status")
+      .select("id, school_id, schoolpay_receipt_no, amount_ugx, reconciliation_status, ledger_entry_id")
       .eq("id", txId)
       .eq("school_id", actor.school_id)
       .single();
@@ -230,10 +230,10 @@ export async function matchSchoolpayTransaction(
       school_id: string;
       schoolpay_receipt_no: string;
       amount_ugx: number;
-      reconciliation_status: string;
+      reconciliation_status: string;  ledger_entry_id?: string | null;
     };
 
-    if (tx.reconciliation_status === "matched") {
+    if (tx.reconciliation_status === "matched" || tx.ledger_entry_id) {
       return { ok: false, error: "Transaction is already matched." };
     }
 
