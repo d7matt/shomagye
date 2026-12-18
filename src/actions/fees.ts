@@ -31,16 +31,16 @@ export async function requireFinanceActor() {
     .single();
 
   if (profileError || !profile) {
-    throw new Error("Unauthorized: Profile not found.");
+    return { supabase, actor: null };
   }
 
   const actor = profile as unknown as FinanceActorProfile;
   if (!actor.school_id) {
-    throw new Error("Forbidden: User profile is missing school_id.");
+    return { supabase, actor: null };
   }
 
   if (!actor.is_active || !ALLOWED_ROLES.has(actor.role)) {
-    throw new Error("Forbidden: Insufficient permissions.");
+    return { supabase, actor: null };
   }
 
   return { supabase, actor };
@@ -59,6 +59,7 @@ export interface FeeStructure {
 
 export async function getFeeStructures() {
   const { supabase, actor } = await requireFinanceActor();
+  if (!actor) return [];
 
   const { data, error } = await supabase
     .from("fee_structures")
@@ -79,6 +80,8 @@ const FeeStructureSchema = z.object({
 
 export async function createFeeStructure(data: z.infer<typeof FeeStructureSchema>) {
   const { supabase, actor } = await requireFinanceActor();
+  if (!actor) throw new Error("Unauthorized: Finance access required.");
+
   const validated = FeeStructureSchema.parse(data);
 
   const { error } = await supabase
@@ -95,6 +98,7 @@ export async function createFeeStructure(data: z.infer<typeof FeeStructureSchema
 
 export async function toggleFeeStructure(id: string, is_active: boolean) {
   const { supabase, actor } = await requireFinanceActor();
+  if (!actor) throw new Error("Unauthorized: Finance access required.");
 
   const { error } = await supabase
     .from("fee_structures")
@@ -121,6 +125,7 @@ export interface FeeInvoiceRow {
 
 export async function getFeeInvoices(params: { term?: string; status?: string }) {
   const { supabase, actor } = await requireFinanceActor();
+  if (!actor) return [];
 
   let query = supabase
     .from("fee_invoices")
