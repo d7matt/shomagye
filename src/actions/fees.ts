@@ -123,13 +123,22 @@ export interface FeeInvoiceRow {
   } | null;
 }
 
+interface RawFeeInvoice {
+  id: string;
+  amount_ugx: number;
+  balance_ugx: number;
+  status: string;
+  term_label: string;
+  student_id: string | null;
+}
+
 export async function getFeeInvoices(params: { term?: string; status?: string }) {
   const { supabase, actor } = await requireFinanceActor();
   if (!actor) return [];
 
   let query = supabase
     .from("fee_invoices")
-    .select("id, amount_ugx, balance_ugx, status, term_label, students(full_name, admission_no)")
+    .select("id, amount_ugx, balance_ugx, status, term_label, student_id")
     .eq("school_id", actor.school_id)
     .order("created_at", { ascending: false });
 
@@ -138,5 +147,31 @@ export async function getFeeInvoices(params: { term?: string; status?: string })
 
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  return data as unknown as FeeInvoiceRow[];
+  const invoices = (data || []) as unknown as RawFeeInvoice[];
+  if (invoices.length === 0) return [];
+
+  const studentIds = Array.from(new Set(invoices.map((inv) => inv.student_id).filter(Boolean))) as string[];
+  
+  const studentsMap = new Map<string, { full_name: string; admission_no: string }>();
+  if (studentIds.length > 0) {
+    const { data: studentsData } = await supabase
+      .from("students")
+      .select("id, full_name, admission_no")
+      .in("id", studentIds);
+    
+    if (studentsData) {
+      for (const s of studentsData as Array<{ id: string; full_name: string; admission_no: string }>) {
+        studentsMap.set(s.id, { full_name: s.full_name, admission_no: s.admission_no });
+      }
+    }
+  }
+
+  return invoices.map((inv) => ({
+    id: inv.id,
+    amount_ugx: inv.amount_ugx,
+    balance_ugx: inv.balance_ugx,
+    status: inv.status,
+    term_label: inv.term_label,
+    students: inv.student_id ? studentsMap.get(inv.student_id) || null : null,
+  })) as unknown as FeeInvoiceRow[];
 }

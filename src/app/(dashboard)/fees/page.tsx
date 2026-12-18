@@ -1,9 +1,11 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import FeeManagementClient from "@/components/fee-management-client";
 import InvoiceListClient from "@/components/invoice-list-client";
 import { getFeeStructures, getFeeInvoices } from "@/actions/fees";
 
 async function FeesContent() {
+  await connection();
   const [feeStructures, invoices] = await Promise.all([
     getFeeStructures(),
     getFeeInvoices({}),
