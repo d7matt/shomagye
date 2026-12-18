@@ -27,9 +27,9 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
             <Input id="password" name="password" type="password" required />
           </div>
           {state?.error && (
-            <p className="text-sm text-destructive">{state.error}</p>
+            <p className="text-sm text-destructive" role="alert">{state.error}</p>
           )}
-          <Button className="w-full" disabled={isPending}>
+          <Button className="w-full" disabled={isPending} type="submit">
             {isPending ? "Signing in..." : "Sign in"}
           </Button>
           <div className="text-center text-sm space-y-2 mt-4">

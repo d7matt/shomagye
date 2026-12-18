@@ -30,7 +30,7 @@ export async function signUp(prevState: any, formData: FormData) {
   const email = formData.get("email") as string;
   const password = formData.get("password") as string;
   const headersList = await headers();
-  const origin = headersList.get("origin");
+  const origin = headersList.get("origin") || process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
   if (!email || !password) {
     return { error: "Email and password are required" };
