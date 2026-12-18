@@ -85,7 +85,7 @@ export default function BursarPaymentsPage() {
           <Link href="/bursar/payments/schoolpay-import">
             <Button variant="outline">SchoolPay Import</Button>
           </Link>
-          <Link href="/bursar/payments/momo-review">
+          <Link href="/bursar/payments/schoolpay-import">
             <Button>MoMo Review Queue</Button>
           </Link>
           <Button variant="ghost" onClick={loadData} disabled={loading || isPending}>
