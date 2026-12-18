@@ -194,7 +194,7 @@ export async function getPaymentsOverviewData(): Promise<PaymentsOverviewData> {
     console.error("getPaymentsOverviewData error:", err);
     return {
       ...emptyResult,
-      error: err?.message ?? "Failed to load payments overview data.",
+      error: "Failed to load payments.",
     };
   }
 }

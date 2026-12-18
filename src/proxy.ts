@@ -30,7 +30,18 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  await supabase.auth.getUser();
+  const user = await supabase.auth.getUser();
+  const url = request.nextUrl.clone();
+
+  // If unauthenticated and not already on the login page or public API
+  if (
+    !user.data.user &&
+    !url.pathname.startsWith("/login") &&
+    !url.pathname.startsWith("/api/webhooks")
+  ) {
+    url.pathname = "/login";
+    return NextResponse.redirect(url);
+  }
 
   return supabaseResponse;
 }
