@@ -208,6 +208,14 @@ export async function getPaymentsOverviewData(): Promise<PaymentsOverviewData> {
       recentTransactions: formattedTransactions,
     };
   } catch (err: any) {
+    if (
+      err?.digest?.startsWith("NEXT_") ||
+      err?.message?.includes("During prerendering") ||
+      err?.message?.includes("NEXT_HTTP_ERROR_FALLBACK") ||
+      err?.message?.includes("cookies()")
+    ) {
+      throw err;
+    }
     console.error("getPaymentsOverviewData error:", {
       message: err.message,
       code: err.code,

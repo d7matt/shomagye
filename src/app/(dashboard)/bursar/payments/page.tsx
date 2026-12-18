@@ -9,6 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export default function BursarPaymentsPage() {
   const [data, setData] = useState<PaymentsOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
