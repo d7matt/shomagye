@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 
-export async function signIn(prevState: any, formData: FormData) {
+export async function signIn(prevState: unknown, formData: FormData) {
   const email = formData.get("email") as string;
   const password = formData.get("password") as string;
   const redirectTo = (formData.get("redirectTo") as string) || "/dashboard";
@@ -26,7 +26,7 @@ export async function signIn(prevState: any, formData: FormData) {
   redirect(redirectTo);
 }
 
-export async function signUp(prevState: any, formData: FormData) {
+export async function signUp(prevState: unknown, formData: FormData) {
   const email = formData.get("email") as string;
   const password = formData.get("password") as string;
   const headersList = await headers();
@@ -52,7 +52,7 @@ export async function signUp(prevState: any, formData: FormData) {
   return { message: "Check your email for the confirmation link." };
 }
 
-export async function requestPasswordReset(prevState: any, formData: FormData) {
+export async function requestPasswordReset(prevState: unknown, formData: FormData) {
   const email = formData.get("email") as string;
   const headersList = await headers();
   const origin = headersList.get("origin");
@@ -73,7 +73,7 @@ export async function requestPasswordReset(prevState: any, formData: FormData) {
   return { message: "Check your email for the password reset link." };
 }
 
-export async function updatePassword(prevState: any, formData: FormData) {
+export async function updatePassword(prevState: unknown, formData: FormData) {
   const password = formData.get("password") as string;
   const confirmPassword = formData.get("confirmPassword") as string;
 

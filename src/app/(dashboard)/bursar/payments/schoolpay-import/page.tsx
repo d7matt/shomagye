@@ -41,7 +41,24 @@ export default function SchoolpayImportPage() {
   }
 
   useEffect(() => {
-    void loadData();
+    let active = true;
+
+    async function loadDataEffect() {
+      const res = await getSchoolpayImportData();
+      if (!active) return;
+      if (res.error) {
+        setStatusMessage(res.error);
+        return;
+      }
+      setUnmatched(res.unmatched);
+      setStudents(res.students);
+    }
+
+    void loadDataEffect();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   function handleCsvUpload(formData: FormData) {
