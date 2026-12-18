@@ -96,3 +96,9 @@ export async function updatePassword(prevState: any, formData: FormData) {
 
   return { message: "Password updated successfully." };
 }
+
+export async function signOut() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/login");
+}
