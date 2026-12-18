@@ -129,7 +129,7 @@ export async function getPaymentsOverviewData(): Promise<PaymentsOverviewData> {
 
     // Fetch unmatched schoolpay items count
     const { count: unmatchedSchoolPay, error: spCountError } = await supabase
-      .from("schoolpay_raw_rows")
+      .from("schoolpay_transactions")
       .select("*", { count: "exact", head: true })
       .eq("school_id", actor.school_id)
       .is("ledger_entry_id", null);
@@ -208,7 +208,11 @@ export async function getPaymentsOverviewData(): Promise<PaymentsOverviewData> {
       recentTransactions: formattedTransactions,
     };
   } catch (err: any) {
-    console.error("getPaymentsOverviewData error:", err);
+    console.error("getPaymentsOverviewData error:", {
+      message: err.message,
+      code: err.code,
+      details: err.details,
+    });
     return {
       ...emptyResult,
       error: err.message?.includes("missing school_id")
