@@ -8,6 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+import { formatUGX } from "@/lib/formatters";
+import { StatusBadge } from "@/components/status-badge";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface BursarPaymentsClientProps {
   initialData: PaymentsOverviewData;
@@ -44,11 +48,7 @@ export function BursarPaymentsClient({ initialData }: BursarPaymentsClientProps)
   };
 
   const formatUgx = (amount: number) => {
-    return new Intl.NumberFormat("en-UG", {
-      style: "currency",
-      currency: "UGX",
-      maximumFractionDigits: 0,
-    }).format(amount);
+    return <span className="tabular-nums">{formatUGX(amount)}</span>;
   };
 
   const filteredTransactions = (data?.recentTransactions ?? []).filter((tx) => {
@@ -110,7 +110,7 @@ export function BursarPaymentsClient({ initialData }: BursarPaymentsClientProps)
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              {loading || isPending ? "Loading..." : formatUgx(data?.totalCollected ?? 0)}
+              {loading || isPending ? <Skeleton className="h-8 w-24" /> : formatUgx(data?.totalCollected ?? 0)}
             </div>
             <p className="text-xs text-muted-foreground mt-1">Unified ledger collections</p>
           </CardContent>
@@ -140,7 +140,7 @@ export function BursarPaymentsClient({ initialData }: BursarPaymentsClientProps)
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              {loading || isPending ? "Loading..." : formatUgx(data?.openInvoicesBalance ?? 0)}
+              {loading || isPending ? <Skeleton className="h-8 w-24" /> : formatUgx(data?.openInvoicesBalance ?? 0)}
             </div>
             <p className="text-xs text-muted-foreground mt-1">Outstanding fee invoices</p>
           </CardContent>
@@ -220,11 +220,11 @@ export function BursarPaymentsClient({ initialData }: BursarPaymentsClientProps)
               </TableHeader>
               <TableBody>
                 {loading || isPending ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                      Loading transactions...
-                    </TableCell>
-                  </TableRow>
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell colSpan={6}><Skeleton className="h-6 w-full" /></TableCell>
+                    </TableRow>
+                  ))
                 ) : filteredTransactions.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
@@ -255,12 +255,10 @@ export function BursarPaymentsClient({ initialData }: BursarPaymentsClientProps)
                         {formatUgx(tx.amount_ugx)}
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={tx.status === "completed" || tx.status === "reconciled" ? "default" : "outline"}
-                          className="capitalize"
-                        >
-                          {tx.status}
-                        </Badge>
+                        <StatusBadge
+                          status={tx.status === "completed" || tx.status === "reconciled" ? "success" : "warning"}
+                          label={tx.status}
+                        />
                       </TableCell>
                     </TableRow>
                   ))
