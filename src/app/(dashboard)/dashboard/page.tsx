@@ -2,6 +2,8 @@ import { getPaymentsOverviewData } from "@/actions/payments";
 import { Suspense } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { connection } from "next/server";
+import { formatUGX } from "@/lib/formatters";
+import { Skeleton } from "@/components/ui/skeleton";
 
 async function DashboardOverview() {
   await connection();
@@ -9,7 +11,7 @@ async function DashboardOverview() {
 
   if (data.error) {
     return (
-      <div className="text-destructive p-4 border border-destructive rounded-md">
+      <div className="text-destructive p-4 border border-destructive rounded-md bg-destructive/5">
         {data.error}
       </div>
     );
@@ -18,47 +20,60 @@ async function DashboardOverview() {
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       <Card>
-        <CardHeader>
-          <CardTitle>Total Collected</CardTitle>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-medium text-muted-foreground">Total Collected</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-2xl font-bold">{data.totalCollected.toLocaleString()} UGX</p>
+          <p className="text-2xl font-bold">{formatUGX(data.totalCollected)}</p>
         </CardContent>
       </Card>
       <Card>
-        <CardHeader>
-          <CardTitle>Pending Reconciliation</CardTitle>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-medium text-muted-foreground">Pending Reconciliation</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-2xl font-bold">{data.unmatchedSchoolPayCount + data.unmatchedMoMoCount}</p>
         </CardContent>
       </Card>
       <Card>
-        <CardHeader>
-          <CardTitle>SchoolPay vs MoMo</CardTitle>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-medium text-muted-foreground">SchoolPay vs MoMo</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-1">
-          <p>SchoolPay: {data.channelTotals.schoolpay.toLocaleString()} UGX</p>
-          <p>MoMo: {data.channelTotals.momo_pay.toLocaleString()} UGX</p>
+        <CardContent className="space-y-1 text-sm">
+          <p className="flex justify-between"><span>SchoolPay:</span> <span className="font-medium">{formatUGX(data.channelTotals.schoolpay)}</span></p>
+          <p className="flex justify-between"><span>MoMo:</span> <span className="font-medium">{formatUGX(data.channelTotals.momo_pay)}</span></p>
         </CardContent>
       </Card>
       <Card>
-        <CardHeader>
-          <CardTitle>Fee Compliance</CardTitle>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-medium text-muted-foreground">Fee Compliance</CardTitle>
         </CardHeader>
         <CardContent>
-          <p>Open Invoices: {data.openInvoicesBalance.toLocaleString()} UGX</p>
+          <p className="text-lg font-medium">{formatUGX(data.openInvoicesBalance)} <span className="text-muted-foreground text-sm font-normal">outstanding</span></p>
         </CardContent>
       </Card>
     </div>
   );
 }
 
+function DashboardSkeleton() {
+  return (
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      {[...Array(4)].map((_, i) => (
+        <Card key={i}>
+          <CardHeader className="pb-2"><Skeleton className="h-4 w-1/2" /></CardHeader>
+          <CardContent><Skeleton className="h-8 w-3/4" /></CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6">
       <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-      <Suspense fallback={<div className="p-4 text-muted-foreground">Loading dashboard...</div>}>
+      <Suspense fallback={<DashboardSkeleton />}>
         <DashboardOverview />
       </Suspense>
     </div>

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { AuthGuard } from "@/components/AuthGuard";
 import { signOut } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
-import Link from "next/link";
+import { DashboardNav } from "@/components/dashboard-nav";
 
 export default async function DashboardLayout({
   children,
@@ -10,21 +10,20 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-background">
       <Suspense fallback={null}>
         <AuthGuard />
       </Suspense>
-      <header className="border-b bg-background px-6 py-4 flex items-center justify-between">
-        <nav className="flex items-center gap-4">
-          <Link href="/dashboard" className="text-lg font-semibold">Dashboard</Link>
-          <Link href="/bursar/payments" className="text-muted-foreground hover:text-foreground">Bursar</Link>
-          <Link href="/fees" className="text-muted-foreground hover:text-foreground">Fees</Link>
-        </nav>
+      <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-sm px-6 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-6">
+          <div className="font-semibold text-xl tracking-tight">Shomagye</div>
+          <DashboardNav />
+        </div>
         <form action={signOut}>
-          <Button type="submit" variant="ghost">Sign Out</Button>
+          <Button type="submit" variant="ghost" size="sm">Sign Out</Button>
         </form>
       </header>
-      <main className="flex-1 p-6">{children}</main>
+      <main className="flex-1 p-6 md:p-8">{children}</main>
     </div>
   );
 }

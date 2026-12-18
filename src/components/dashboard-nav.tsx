@@ -1,0 +1,36 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "cn";
+
+export function DashboardNav() {
+  const pathname = usePathname();
+  const links = [
+    { href: "/dashboard", label: "Dashboard" },
+    { href: "/bursar/payments", label: "Bursar" },
+    { href: "/fees", label: "Fees" },
+  ];
+
+  return (
+    <nav className="flex items-center gap-1">
+      {links.map((link) => {
+        const isActive = pathname.startsWith(link.href);
+        return (
+          <Link
+            key={link.href}
+            href={link.href}
+            className={cn(
+              "px-3 py-1.5 text-sm font-medium rounded-md transition-colors",
+              isActive
+                ? "bg-secondary text-secondary-foreground"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted"
+            )}
+          >
+            {link.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
