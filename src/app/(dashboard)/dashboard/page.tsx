@@ -1,11 +1,10 @@
 import { getPaymentsOverviewData } from "@/actions/payments";
 import { Suspense } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+import { connection } from "next/server";
 
 async function DashboardOverview() {
+  await connection();
   const data = await getPaymentsOverviewData();
 
   if (data.error) {
