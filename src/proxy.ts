@@ -33,11 +33,19 @@ export async function proxy(request: NextRequest) {
   const user = await supabase.auth.getUser();
   const url = request.nextUrl.clone();
 
-  const isAuthRoute = url.pathname.startsWith("/login") || url.pathname.startsWith("/auth");
+  const isAuthRoute = 
+    url.pathname.startsWith("/login") || 
+    url.pathname.startsWith("/auth") || 
+    url.pathname.startsWith("/signup") || 
+    url.pathname.startsWith("/forgot-password") || 
+    url.pathname.startsWith("/reset-password");
   const isPublicApi = url.pathname.startsWith("/api/webhooks");
 
-  // If authenticated and trying to access login, redirect to dashboard
-  if (user.data.user && url.pathname.startsWith("/login")) {
+  // If authenticated and trying to access login/signup, redirect to dashboard
+  if (
+    user.data.user && 
+    (url.pathname.startsWith("/login") || url.pathname.startsWith("/signup"))
+  ) {
     url.pathname = "/dashboard";
     return NextResponse.redirect(url);
   }

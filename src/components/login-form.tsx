@@ -5,6 +5,7 @@ import { signIn } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import Link from "next/link";
 
 export function LoginForm({ redirectTo }: { redirectTo: string }) {
   const [state, action, isPending] = useActionState(signIn, null);
@@ -31,6 +32,14 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
           <Button className="w-full" disabled={isPending}>
             {isPending ? "Signing in..." : "Sign in"}
           </Button>
+          <div className="text-center text-sm space-y-2 mt-4">
+            <p>
+              <Link href="/signup" className="underline">Sign up</Link>
+            </p>
+            <p>
+              <Link href="/forgot-password" className="underline">Forgot password?</Link>
+            </p>
+          </div>
         </form>
       </CardContent>
     </Card>
