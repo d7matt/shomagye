@@ -32,11 +32,11 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
   const isLocked = isPriorDate && !isDirector;
   
   const [searchTerm, setSearchTerm] = useState("");
+  const [showStudentDropdown, setShowStudentDropdown] = useState(false);
   const [gatePassStudent, setGatePassStudent] = useState("");
   const [gatePassReason, setGatePassReason] = useState("");
   const [pickedByName, setPickedByName] = useState("");
   const [pickedByPhone, setPickedByPhone] = useState("");
-  const [pickedByNIN, setPickedByNIN] = useState("");
   const [expectedReturn, setExpectedReturn] = useState("");
   const [staffStatus, setStaffStatus] = useState<Record<string, {clocked: boolean, time: string}>>({});
   const [staffLoading, setStaffLoading] = useState(false);
@@ -61,6 +61,14 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
      ).slice(0, 15);
   }, [searchTerm, initialStudents]);
 
+  const isValidUgandanPhone = (phone: string) => {
+    if (!phone) return true;
+    const cleaned = phone.replace(/[\s\-\(\)]/g, "").trim();
+    if (/^07\d{8}$/.test(cleaned)) return true;
+    if (/^\+?2567\d{8}$/.test(cleaned)) return true;
+    return false;
+  };
+  const phoneInvalid = pickedByPhone.trim() !== "" && !isValidUgandanPhone(pickedByPhone);
   const toggleStatus = (id: string, status: 'present' | 'absent' | 'late') => {
     setAttendance(prev => ({ ...prev, [id]: status }));
   };
@@ -162,20 +170,26 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
       {tab === "staff" && (
         <div className="space-y-4">
           {errorMessage && <div className="p-4 bg-red-100 text-red-800 rounded">{errorMessage}</div>}
-          <Table>
-            <TableHeader>
-              <TableRow><TableHead>Staff</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow>
-            </TableHeader>
-            <TableBody>
-              {initialStaff.map(s => (
-                  <TableRow key={s.id}>
-                      <TableCell>{s.full_name}</TableCell>
-                      <TableCell>{staffStatus[s.id] ? `Clocked In at ${staffStatus[s.id].time}` : 'Not Clocked'}</TableCell>
-                      <TableCell><Button onClick={() => clockStaff(s.id)} disabled={staffLoading}>{staffStatus[s.id] ? 'Clock Out' : 'Clock In'}</Button></TableCell>
-                  </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          {initialStaff.length === 0 ? (
+            <div className="p-8 text-center bg-muted/30 rounded-lg border text-muted-foreground">
+              No active staff registered yet—add staff under Staff Management to clock in.
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow><TableHead>Staff</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow>
+              </TableHeader>
+              <TableBody>
+                {initialStaff.map(s => (
+                    <TableRow key={s.id}>
+                        <TableCell>{s.full_name}</TableCell>
+                        <TableCell>{staffStatus[s.id] ? `Clocked In at ${staffStatus[s.id].time}` : 'Not Clocked'}</TableCell>
+                        <TableCell><Button onClick={() => clockStaff(s.id)} disabled={staffLoading}>{staffStatus[s.id] ? 'Clock Out' : 'Clock In'}</Button></TableCell>
+                    </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </div>
       )}
 
@@ -185,11 +199,37 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
             <h3 className="font-semibold mb-2">New Gate Pass</h3>
             <div className="grid grid-cols-2 gap-4">
               <div className="relative">
-                <input type="text" placeholder="Search student..." className="w-full border p-2 rounded text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-                {searchTerm && (
-                  <div className="absolute z-10 w-full bg-white border rounded mt-1 max-h-40 overflow-y-auto">
+                <input 
+                  type="text" 
+                  placeholder="Search student..." 
+                  className="w-full border p-2 rounded text-sm" 
+                  value={searchTerm} 
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setShowStudentDropdown(true);
+                  }}
+                  onFocus={() => setShowStudentDropdown(true)}
+                  onBlur={() => {
+                    setTimeout(() => setShowStudentDropdown(false), 200);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setShowStudentDropdown(false);
+                    }
+                  }}
+                />
+                {showStudentDropdown && searchTerm && filteredSearch.length > 0 && (
+                  <div className="absolute z-10 w-full bg-white border rounded mt-1 max-h-40 overflow-y-auto shadow-lg">
                     {filteredSearch.map(s => (
-                       <div key={s.id} className="p-2 hover:bg-gray-100 cursor-pointer text-sm" onClick={() => { setGatePassStudent(s.id); setSearchTerm(s.full_name || ""); }}>
+                       <div 
+                         key={s.id} 
+                         className="p-2 hover:bg-gray-100 cursor-pointer text-sm" 
+                         onClick={() => { 
+                           setGatePassStudent(s.id); 
+                           setSearchTerm(s.full_name || ""); 
+                           setShowStudentDropdown(false);
+                         }}
+                       >
                          {s.full_name} ({s.class_name})
                        </div>
                     ))}
@@ -204,17 +244,28 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
                 <option value="Half-Term">Half-Term</option>
               </select>
               <input type="text" placeholder="Picked By (Parent/Guardian Name)*" className="border p-2 rounded text-sm" value={pickedByName} onChange={(e) => setPickedByName(e.target.value)} />
-              <input type="text" placeholder="Phone" className="border p-2 rounded text-sm" value={pickedByPhone} onChange={(e) => setPickedByPhone(e.target.value)} />
-              <input type="text" placeholder="NIN" className="border p-2 rounded text-sm" value={pickedByNIN} onChange={(e) => setPickedByNIN(e.target.value)} />
+              <div>
+                <input 
+                  type="text" 
+                  placeholder="Phone" 
+                  className={`border p-2 rounded text-sm w-full ${phoneInvalid ? 'border-red-500' : ''}`} 
+                  value={pickedByPhone} 
+                  onChange={(e) => setPickedByPhone(e.target.value)} 
+                />
+                {phoneInvalid && <p className="text-xs text-red-500 mt-1">Invalid Ugandan phone number (e.g. 07XXXXXXXX or +2567XXXXXXXX)</p>}
+              </div>
               <input type="date" placeholder="Expected Return" className="border p-2 rounded text-sm" value={expectedReturn} onChange={(e) => setExpectedReturn(e.target.value)} />
               <Button className="col-span-2" onClick={async () => {
                 if (!pickedByName) { setFeedback({type: 'error', message: "Parent/Guardian name is required"}); return; }
+                if (pickedByPhone && !isValidUgandanPhone(pickedByPhone)) { 
+                  setFeedback({type: 'error', message: "Invalid Ugandan phone number (e.g. 07XXXXXXXX or +2567XXXXXXXX)"}); 
+                  return; 
+                }
                 const res = await issueGatePass({ 
                     student_id: gatePassStudent, 
                     reason: gatePassReason, 
                     picked_by_name: pickedByName,
                     picked_by_phone: pickedByPhone,
-                    picked_by_nin: pickedByNIN,
                     expected_return: expectedReturn
                 }) as { error?: string };
                 if (res?.error) setFeedback({type: 'error', message: res.error});
@@ -222,9 +273,9 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
                   setFeedback({type: 'success', message: "Gate pass issued"});
                   setGatePassReason("");
                   setGatePassStudent("");
+                  setSearchTerm("");
                   setPickedByName("");
                   setPickedByPhone("");
-                  setPickedByNIN("");
                   setExpectedReturn("");
                 }
               }}>Issue Gate Pass</Button>

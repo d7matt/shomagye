@@ -45,8 +45,20 @@ export async function upsertStaffMember(formData: FormData) {
   }
 
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Unauthorized" };
+
+  const { data: profile } = await supabase.from("profiles").select("school_id").eq("id", user.id).single();
+  if (!profile?.school_id) {
+    return { error: "User school_id not found" };
+  }
+
   // Using staff_members for write operations
-  const { error } = await supabase.from("staff_members").upsert({ id: staffId, ...data });
+  const { error } = await supabase.from("staff_members").upsert({ 
+    ...(staffId ? { id: staffId } : {}), 
+    ...data, 
+    school_id: profile.school_id 
+  });
 
   if (error) return { error: error.message };
 
