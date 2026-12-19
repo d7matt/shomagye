@@ -1,16 +1,18 @@
+// src/components/staff-client.tsx
 "use client";
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { toggleDutyAssignment } from "@/actions/campus";
+import { toggleDutyAssignment, updateUserRole } from "@/actions/campus";
+import { Badge } from "@/components/ui/badge";
 
 interface StaffMember {
   id: string;
   full_name: string;
   basic_salary?: number;
+  role?: string;
 }
 
 interface StaffDuty {
@@ -19,16 +21,10 @@ interface StaffDuty {
   duty: string;
 }
 
-interface AuditLog {
-  id: string;
-  action: string;
-  created_at: string;
-}
-
 interface StaffData {
   staff: StaffMember[];
   duties: StaffDuty[];
-  logs: AuditLog[];
+  currentUserRole?: string;
 }
 
 export function StaffClient() {
@@ -37,16 +33,17 @@ export function StaffClient() {
   useEffect(() => {
     async function loadData() {
       const supabase = createClient();
-      const [staff, duties, logs] = await Promise.all([
+      const { data: { user } } = await supabase.auth.getUser();
+      const [staff, duties, profile] = await Promise.all([
         supabase.from("staff_members").select("*"),
         supabase.from("staff_duties").select("*"),
-        supabase.from("audit_logs").select("*").limit(10).order("created_at", { ascending: false }),
+        user ? supabase.from("profiles").select("role").eq("id", user.id).single() : { data: null }
       ]);
 
       setData({
         staff: (staff.data as unknown as StaffMember[]) || [],
         duties: (duties.data as unknown as StaffDuty[]) || [],
-        logs: (logs.data as unknown as AuditLog[]) || [],
+        currentUserRole: (profile.data as { role?: string })?.role,
       });
     }
     loadData();
@@ -54,35 +51,47 @@ export function StaffClient() {
 
   if (!data) return <div>Loading...</div>;
 
+  const canManage = ['Director', 'Headteacher'].includes(data.currentUserRole || '');
+
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Total Staff</CardTitle></CardHeader>
-          <CardContent><p className="text-2xl font-bold">{data.staff.length}</p></CardContent>
-        </Card>
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-semibold">Staff Members</h2>
+        {canManage && <Button size="sm">+ Add Staff</Button>}
       </div>
 
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>Name</TableHead>
-            <TableHead>Salary</TableHead>
+            <TableHead>Role</TableHead>
             <TableHead>Duties</TableHead>
             <TableHead>Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {data.staff.length === 0 ? (
-            <TableRow><TableCell colSpan={4} className="text-center">No staff found.</TableCell></TableRow>
+            <TableRow><TableCell colSpan={4} className="text-center italic">No staff found.</TableCell></TableRow>
           ) : (
             data.staff.map((s) => (
               <TableRow key={s.id}>
                 <TableCell>{s.full_name}</TableCell>
-                <TableCell>{s.basic_salary ? `UGX ${s.basic_salary.toLocaleString()}` : "Restricted"}</TableCell>
+                <TableCell>
+                  {canManage ? (
+                    <select 
+                      defaultValue={s.role || 'Staff'} 
+                      onChange={(e) => updateUserRole(s.id, e.target.value)}
+                      className="bg-transparent border rounded p-1 text-xs"
+                    >
+                      {['Director', 'Headteacher', 'Staff', 'DOS'].map(r => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  ) : (
+                    <Badge variant="outline">{s.role || 'Staff'}</Badge>
+                  )}
+                </TableCell>
                 <TableCell>
                   <div className="flex gap-1">
-                    {["gate_pass_issuer", "gate_pass_returner", "roll_call_lead"].map((duty) => (
+                    {["gate_pass_issuer", "roll_call_lead"].map((duty) => (
                       <Button
                         key={duty}
                         size="xs"

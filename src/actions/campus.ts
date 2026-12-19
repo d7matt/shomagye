@@ -141,12 +141,28 @@ export async function issueGatePass(data: Record<string, unknown>) {
   return { success: true };
 }
 
-export async function markGatePassReturned(gatePassId: string, returnedByName: string) {
+export async function updateUserRole(userId: string, newRole: string) {
+  const role = await getRole();
+  if (!role || !['Director', 'Headteacher'].includes(role)) {
+    return { error: "Unauthorized" };
+  }
+
   const supabase = await createClient();
-  const { error } = await supabase.from("gate_pass").update({ returned_at: new Date().toISOString(), returned_by_name: returnedByName }).eq("id", gatePassId);
-  if (error) return { error: error.message };
   
-  await logAudit("return_gate_pass", gatePassId, { returned_by_name: returnedByName });
-  revalidatePath("/attendance");
+  if (newRole !== 'Director') {
+    const { count } = await supabase
+      .from("profiles")
+      .select("*", { count: 'exact', head: true })
+      .eq("role", "Director");
+    if (count && count <= 1) {
+      return { error: "Cannot demote the last director." };
+    }
+  }
+
+  const { error } = await supabase.from("profiles").update({ role: newRole }).eq("id", userId);
+  if (error) return { error: error.message };
+
+  await logAudit("update_user_role", userId, { role: newRole });
+  revalidatePath("/staff");
   return { success: true };
 }

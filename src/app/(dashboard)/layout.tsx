@@ -3,6 +3,7 @@ import { AuthGuard } from "@/components/AuthGuard";
 import { signOut } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { DashboardNav } from "@/components/dashboard-nav";
+import { DashboardUserHeader, DashboardUserHeaderSkeleton } from "@/components/dashboard-user-header";
 
 export default async function DashboardLayout({
   children,
@@ -22,9 +23,14 @@ export default async function DashboardLayout({
           </div>
           <DashboardNav />
         </div>
-        <form action={signOut} className="shrink-0">
-          <Button type="submit" variant="ghost" size="sm">Sign Out</Button>
-        </form>
+        <div className="flex items-center gap-4 shrink-0">
+          <Suspense fallback={<DashboardUserHeaderSkeleton />}>
+            <DashboardUserHeader />
+          </Suspense>
+          <form action={signOut} className="shrink-0">
+            <Button type="submit" variant="ghost" size="sm">Sign Out</Button>
+          </form>
+        </div>
       </header>
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-8">{children}</main>
     </div>

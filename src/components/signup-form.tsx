@@ -60,6 +60,14 @@ export function SignupForm() {
               </div>
 
               <div className="space-y-1.5">
+                <label htmlFor="avatar" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Optional Profile Avatar
+                </label>
+                <Input id="avatar" name="avatar" type="file" accept="image/*" disabled={isPending} />
+                <p className="text-[0.7rem] text-muted-foreground">Max size: 2MB.</p>
+              </div>
+
+              <div className="space-y-1.5">
                 <label htmlFor="password" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Password
                 </label>
