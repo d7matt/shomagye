@@ -38,9 +38,9 @@ export function StaffClient() {
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error', message: string } | null>(null);
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
-  const [newStaff, setNewStaff] = useState<Record<string, unknown>>({ full_name: '', role: 'Staff', phone: '', basic_salary: 0 });
+  const [newStaff, setNewStaff] = useState<Record<string, unknown>>({ full_name: '', role: 'teacher', phone: '', basic_salary: 0, status: 'active' });
   const subjects = ["Math", "English", "Science", "SST", "Physics", "Chemistry", "Biology", "Geography", "History", "Literature", "Kiswahili", "Luganda", "CRE/IRE", "Entrepreneurship", "ICT", "Agriculture", "Art & Design", "PE"];
-  const nonTeachingRoles = ["Bursar", "Accountant", "School Nurse / Matron", "Librarian", "Cook / Catering", "Driver", "Security / Askari", "Cleaner / Grounds", "Secretary", "Warden"];
+  const nonTeachingRoles = ["director", "headteacher", "dos", "bursar", "accountant", "teacher", "support_staff"];
 
   const addStaff = async () => {
     const phone = newStaff.phone as string;
@@ -152,6 +152,13 @@ export function StaffClient() {
               setNewStaff({...newStaff, salary: num});
               e.target.value = num.toLocaleString();
           }} />
+          <select className="border p-2 rounded" value={(newStaff.role as string) || 'teacher'} onChange={(e) => setNewStaff({...newStaff, role: e.target.value})}>
+            {nonTeachingRoles.map(r => <option key={r} value={r}>{r}</option>)}
+          </select>
+          <select className="border p-2 rounded" value={(newStaff.status as string) || 'active'} onChange={(e) => setNewStaff({...newStaff, status: e.target.value})}>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
           <div className="flex items-center gap-2">
             <Button variant={isTeaching ? "default" : "outline"} onClick={() => setIsTeaching(true)}>Teaching</Button>
             <Button variant={!isTeaching ? "default" : "outline"} onClick={() => setIsTeaching(false)}>Non-Teaching</Button>
@@ -164,11 +171,7 @@ export function StaffClient() {
                </select>
                <Input placeholder="Class Level (e.g. S.1)" value={(newStaff.class_level as string) || ''} onChange={(e) => setNewStaff({...newStaff, class_level: e.target.value})} />
              </>
-          ) : (
-            <select className="border p-2 rounded" value={(newStaff.role as string) || ''} onChange={(e) => setNewStaff({...newStaff, role: e.target.value})}>
-               {nonTeachingRoles.map(r => <option key={r} value={r}>{r}</option>)}
-            </select>
-          )}
+          ) : null}
           <Input placeholder="Extra assignments / duties (comma separated)" className="col-span-2" value={(newStaff.duties as string) || ''} onChange={(e) => setNewStaff({...newStaff, duties: e.target.value})} />
           <Button onClick={addStaff} className="col-span-2" disabled={loading}>{loading ? 'Saving...' : (editingStaff ? 'Update Staff' : 'Submit')}</Button>
         </div>
@@ -179,20 +182,21 @@ export function StaffClient() {
           <TableRow>
             <TableHead>Name</TableHead>
             <TableHead>Role</TableHead>
+            <TableHead>Dept/Subj</TableHead>
             <TableHead>Duties</TableHead>
-            <TableHead>Actions</TableHead>
+            <TableHead>Status</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {data.staff.length === 0 ? (
-            <TableRow><TableCell colSpan={4} className="text-center italic">No staff found.</TableCell></TableRow>
+            <TableRow><TableCell colSpan={5} className="text-center italic">No staff found.</TableCell></TableRow>
           ) : (
-            data.staff.map((s) => (
+            data.staff.map((s: StaffMember & { department?: string, status?: string }) => (
               <TableRow key={s.id}>
                 <TableCell>
                     <button className="text-left font-medium hover:underline text-blue-600" onClick={() => {
                         setEditingStaff(s);
-                        setIsTeaching(s.role !== 'teacher' && nonTeachingRoles.includes(s.role || '') ? false : true);
+                        setIsTeaching(s.role === 'teacher');
                         setNewStaff({...s, salary: s.basic_salary, duties: data.duties.filter(d => d.staff_id === s.id).map(d => d.duty).join(', ')});
                         setIsAdding(true);
                     }}>
@@ -200,17 +204,13 @@ export function StaffClient() {
                     </button>
                 </TableCell>
                 <TableCell><Badge variant="outline" className="capitalize">{s.role || 'Staff'}</Badge></TableCell>
+                <TableCell>{s.department || '—'}</TableCell>
                 <TableCell>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="flex flex-wrap gap-1 text-xs">
                     {(data.duties.filter(d => d.staff_id === s.id).map(d => d.duty)).join(', ') || '—'}
                   </div>
                 </TableCell>
-                <TableCell><Button variant="ghost" size="sm" onClick={() => {
-                    setEditingStaff(s);
-                    setIsTeaching(s.role !== 'teacher' && nonTeachingRoles.includes(s.role || '') ? false : true);
-                    setNewStaff({...s, salary: s.basic_salary, duties: data.duties.filter(d => d.staff_id === s.id).map(d => d.duty).join(', ')});
-                    setIsAdding(true);
-                }}>Edit</Button></TableCell>
+                <TableCell className="capitalize">{s.status || 'active'}</TableCell>
               </TableRow>
             ))
           )}
