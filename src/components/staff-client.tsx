@@ -36,6 +36,10 @@ export function StaffClient() {
   const [loading, setLoading] = useState(false);
   const [isTeaching, setIsTeaching] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error', message: string } | null>(null);
+  const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
+  const [roleSaving, setRoleSaving] = useState<string | null>(null);
+  const [roleSaved, setRoleSaved] = useState<string | null>(null);
+  const [localRoles, setLocalRoles] = useState<Record<string, string>>({});
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [newStaff, setNewStaff] = useState<Record<string, unknown>>({ full_name: '', role: 'Staff', phone: '', basic_salary: 0 });
   const subjects = ["Math", "English", "Science", "SST", "Physics", "Chemistry", "Biology", "Geography", "History", "Literature", "Kiswahili", "Luganda", "CRE/IRE", "Entrepreneurship", "ICT", "Agriculture", "Art & Design", "PE"];
@@ -173,13 +177,27 @@ export function StaffClient() {
                 <TableCell>{s.full_name}</TableCell>
                 <TableCell>
                   {canManage ? (
-                    <select 
-                      defaultValue={s.role || 'Staff'} 
-                      onChange={(e) => updateUserRole(s.id, e.target.value)}
-                      className="bg-transparent border rounded p-1 text-xs"
-                    >
-                      {['Director', 'Headteacher', 'Staff', 'DOS'].map(r => <option key={r} value={r}>{r}</option>)}
-                    </select>
+                    <div className="flex items-center gap-2">
+                      <select 
+                        defaultValue={s.role || 'Staff'} 
+                        onChange={(e) => setLocalRoles({...localRoles, [s.id]: e.target.value})}
+                        className="bg-transparent border rounded p-1 text-xs"
+                      >
+                        {['Director', 'Headteacher', 'Staff', 'DOS'].map(r => <option key={r} value={r}>{r}</option>)}
+                      </select>
+                      <Button size="xs" variant="ghost" onClick={async () => {
+                          setRoleSaving(s.id);
+                          setRoleSaved(null);
+                          const res = await updateUserRole(s.id, localRoles[s.id] || s.role || 'Staff');
+                          setRoleSaving(null);
+                          if (!res.error) {
+                             setRoleSaved(s.id);
+                             setTimeout(() => setRoleSaved(null), 2000);
+                          }
+                      }}>
+                        {roleSaving === s.id ? '...' : roleSaved === s.id ? 'Saved' : 'Save'}
+                      </Button>
+                    </div>
                   ) : (
                     <Badge variant="outline">{s.role || 'Staff'}</Badge>
                   )}
@@ -198,7 +216,11 @@ export function StaffClient() {
                     ))}
                   </div>
                 </TableCell>
-                <TableCell><Button variant="ghost" size="sm">Edit</Button></TableCell>
+                <TableCell><Button variant="ghost" size="sm" onClick={() => {
+                    setEditingStaff(s);
+                    setIsAdding(true);
+                    setNewStaff({...s, salary: s.basic_salary});
+                }}>Edit</Button></TableCell>
               </TableRow>
             ))
           )}

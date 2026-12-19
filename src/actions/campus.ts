@@ -175,37 +175,43 @@ export async function clockStaffAttendance(staffId: string, status: string = 'pr
   // Check if already clocked in today
   const { data: existing } = await supabase
     .from("staff_attendance")
-    .select("id, clock_in, clock_out")
+    .select("id, clock_in_time, clock_out_time")
     .eq("staff_id", staffId)
     .eq("attendance_date", todayEAT)
     .single();
 
+  const currentTime = new Date().toLocaleTimeString('en-GB', { hour12: false });
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: profile } = user?.id ? await supabase.from("profiles").select("school_id").eq("id", user.id).single() : { data: null };
+
   if (existing) {
-    const record = existing as { id: string; clock_in?: string; clock_out?: string };
-    if (!record.clock_out) {
+    const record = existing as { id: string; clock_in_time?: string; clock_out_time?: string };
+    if (!record.clock_out_time) {
       // Clock out
       const { error } = await supabase
         .from("staff_attendance")
-        .update({ clock_out: now.toISOString(), status })
+        .update({ clock_out_time: currentTime, status })
         .eq("id", record.id);
       if (error) return { error: error.message };
       await logAudit("clock_out", staffId, { status });
     } else {
-      // Already clocked out, update status/clock_in if needed or re-clock in
+      // Already clocked out, update or re-clock in
       const { error } = await supabase
         .from("staff_attendance")
-        .update({ clock_in: now.toISOString(), clock_out: null, status, late: isLate })
+        .update({ clock_in_time: currentTime, clock_out_time: null, status, late: isLate })
         .eq("id", record.id);
       if (error) return { error: error.message };
       await logAudit("clock_in_update", staffId, { status, isLate });
     }
   } else {
     const { error } = await supabase.from("staff_attendance").insert({
+      school_id: profile?.school_id,
       staff_id: staffId,
       attendance_date: todayEAT,
-      clock_in: now.toISOString(),
+      clock_in_time: currentTime,
       late: isLate,
-      status
+      status,
+      recorded_by: user?.id
     });
     if (error) return { error: error.message };
     await logAudit("clock_in", staffId, { isLate, status });

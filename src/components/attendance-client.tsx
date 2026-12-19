@@ -14,7 +14,16 @@ export function AttendanceClient({ initialStudents, initialStaff, initialStaffAt
     currentUserRole?: string | null;
 }) {
   const [tab, setTab] = useState<"roll-call" | "staff" | "gate-pass">("roll-call");
-  const [selectedClass, setSelectedClass] = useState<string>("all");
+  const [feedbacks, setFeedbacks] = useState<Record<string, { type: 'success' | 'error', message: string }>>({});
+
+  const setFeedback = (f: { type: 'success' | 'error', message: string } | null) => {
+    if (f) setFeedbacks(prev => ({ ...prev, [tab]: f }));
+    else setFeedbacks(prev => ({ ...prev, [tab]: { type: 'success', message: "" } }));
+  };
+  const clearFeedback = (t: string) => {
+    setFeedbacks(prev => ({ ...prev, [t]: { type: 'success', message: "" } }));
+  };
+
   const todayEAT = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Africa/Kampala',
     year: 'numeric',
@@ -22,10 +31,10 @@ export function AttendanceClient({ initialStudents, initialStaff, initialStaffAt
     day: '2-digit',
   }).format(new Date());
   const [attendanceDate, setAttendanceDate] = useState<string>(todayEAT);
+  const [selectedClass, setSelectedClass] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "present" | "absent" | "late">("all");
   const [attendance, setAttendance] = useState<Record<string, 'present' | 'absent' | 'late'>>({});
   const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error', message: string } | null>(null);
 
   const isPriorDate = attendanceDate < todayEAT;
   const isDirector = (currentUserRole || "").toLowerCase() === 'director';
@@ -65,23 +74,24 @@ export function AttendanceClient({ initialStudents, initialStaff, initialStaffAt
     setStaffLoadingId(id);
     setStaffFeedback(null);
     const chosenStatus = customStatus || staffStatusSelection[id] || 'present';
+    const now = new Date();
+    const clockTime = now.toLocaleTimeString('en-GB', { hour12: false });
     const res = await clockStaffAttendance(id, chosenStatus) as { error?: string };
     if (res?.error) {
-      setStaffFeedback({ id, type: 'error', message: res.error });
+      setFeedbacks(prev => ({ ...prev, staff: { type: 'error', message: res.error! } }));
     } else {
-      const nowStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kampala' });
       const current = staffStatus[id];
       const isCurrentlyClockedIn = current?.clocked;
       setStaffStatus(prev => ({
         ...prev,
         [id]: {
           clocked: !isCurrentlyClockedIn,
-          time: isCurrentlyClockedIn ? current.time : nowStr,
-          clockOutTime: isCurrentlyClockedIn ? nowStr : undefined,
+          time: isCurrentlyClockedIn ? current.time : clockTime,
+          clockOutTime: isCurrentlyClockedIn ? clockTime : undefined,
           status: chosenStatus
         }
       }));
-      setStaffFeedback({ id, type: 'success', message: isCurrentlyClockedIn ? `Clocked out at ${nowStr} (EAT)` : `Clocked in at ${nowStr} (EAT)` });
+      setFeedbacks(prev => ({ ...prev, staff: { type: 'success', message: isCurrentlyClockedIn ? `Clocked out at ${clockTime}` : `Clocked in at ${clockTime}` } }));
     }
     setStaffLoadingId(null);
   };
@@ -136,15 +146,15 @@ export function AttendanceClient({ initialStudents, initialStaff, initialStaffAt
 
   return (
     <div className="space-y-6">
-      {feedback && (
-        <div className={`p-4 rounded mb-4 ${feedback.type === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-          {feedback.message}
+      {feedbacks[tab]?.message && (
+        <div className={`p-4 rounded mb-4 ${feedbacks[tab].type === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+          {feedbacks[tab].message}
         </div>
       )}
       <div className="flex gap-2 border-b pb-2">
-        <Button variant={tab === "roll-call" ? "default" : "outline"} onClick={() => setTab("roll-call")}>Roll Call</Button>
-        <Button variant={tab === "staff" ? "default" : "outline"} onClick={() => setTab("staff")}>Staff Clock-In</Button>
-        <Button variant={tab === "gate-pass" ? "default" : "outline"} onClick={() => setTab("gate-pass")}>Gate Pass</Button>
+        <Button variant={tab === "roll-call" ? "default" : "outline"} onClick={() => { setTab("roll-call"); clearFeedback("roll"); }}>Roll Call</Button>
+        <Button variant={tab === "staff" ? "default" : "outline"} onClick={() => { setTab("staff"); clearFeedback("staff"); }}>Staff Clock-In</Button>
+        <Button variant={tab === "gate-pass" ? "default" : "outline"} onClick={() => { setTab("gate-pass"); clearFeedback("gate"); }}>Gate Pass</Button>
       </div>
 
       {tab === "roll-call" && (
