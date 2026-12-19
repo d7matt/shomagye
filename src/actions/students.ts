@@ -337,3 +337,26 @@ export async function getStudentFeeInvoices(studentId: string): Promise<StudentF
         return { error: e instanceof Error ? e.message : "Failed to load invoices", invoices: [], schoolName: "Shomagye School" };
     }
 }
+
+export async function getStudents() {
+  try {
+    const { supabase, actor } = await requireFinanceActor();
+    if (!actor) return [];
+
+    const { data, error } = await supabase
+      .from("students")
+      .select("id, full_name, admission_number, admission_no, is_active")
+      .eq("school_id", actor.school_id)
+      .eq("is_active", true);
+
+    if (error) return [];
+    return (data || []).map((s: Record<string, unknown>) => ({
+      id: String(s.id),
+      full_name: String(s.full_name),
+      admission_number: String(s.admission_number || s.admission_no || ""),
+      is_active: Boolean(s.is_active)
+    }));
+  } catch {
+    return [];
+  }
+}

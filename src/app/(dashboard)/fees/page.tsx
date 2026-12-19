@@ -4,13 +4,15 @@ import FeeManagementClient from "@/components/fee-management-client";
 import InvoiceListClient from "@/components/invoice-list-client";
 import { FeesKpiStrip } from "@/components/fees-kpi-strip";
 import { getFeeStructures, getFeeInvoices } from "@/actions/fees";
+import { getStudents } from "@/actions/students";
 import { Skeleton } from "@/components/ui/skeleton";
 
 async function FeesContent() {
   await connection();
-  const [feeStructures, invoices] = await Promise.all([
+  const [feeStructures, invoices, students] = await Promise.all([
     getFeeStructures(),
     getFeeInvoices({}),
+    getStudents(),
   ]);
 
   const activeStructures = feeStructures.filter((fs) => fs.is_active).length;
@@ -25,7 +27,7 @@ async function FeesContent() {
         totalBilled={totalBilled}
         outstandingBalance={outstandingBalance}
       />
-      <FeeManagementClient feeStructures={feeStructures} />
+      <FeeManagementClient feeStructures={feeStructures} students={students} />
       <InvoiceListClient invoices={invoices} />
     </div>
   );

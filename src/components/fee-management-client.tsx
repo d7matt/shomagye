@@ -29,7 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { billActiveStudents } from "@/actions/students";
-import { createFeeStructure, toggleFeeStructure, FeeStructure } from "@/actions/fees";
+import { createFeeStructure, toggleFeeStructure, FeeStructure, billSelectedStudents } from "@/actions/fees";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -44,7 +44,7 @@ const FeeSchema = z.object({
 
 type FeeFormValues = z.infer<typeof FeeSchema>;
 
-export default function FeeManagementClient({ feeStructures }: { feeStructures: FeeStructure[] }) {
+export default function FeeManagementClient({ feeStructures, students }: { feeStructures: FeeStructure[], students: Array<{ id: string, full_name: string, admission_number: string }> }) {
   const router = useRouter();
   const [structures, setStructures] = useState(feeStructures);
   const [isPending, startTransition] = useTransition();
@@ -54,6 +54,10 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
   const [billingIds, setBillingIds] = useState<Record<string, boolean>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string | null>>({});
   const [search, setSearch] = useState("");
+  const [studentSearch, setStudentSearch] = useState("");
+  const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
+  const [discount, setDiscount] = useState("");
+  const [billingStructure, setBillingStructure] = useState<FeeStructure | null>(null);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -109,6 +113,51 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
         setRowErrors(prev => ({ ...prev, [id]: "An unexpected error occurred" }));
     } finally {
         setBillingIds(prev => ({ ...prev, [id]: false }));
+    }
+  };
+
+  const filteredStudents = useMemo(() => {
+    return students.filter((s) => 
+        s.full_name.toLowerCase().includes(studentSearch.toLowerCase()) || 
+        s.admission_number.toLowerCase().includes(studentSearch.toLowerCase())
+    );
+  }, [students, studentSearch]);
+
+  const toggleStudent = (id: string) => {
+    setSelectedStudentIds(prev => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+    });
+  };
+
+  const toggleAllStudents = () => {
+    if (selectedStudentIds.size === filteredStudents.length) {
+        setSelectedStudentIds(new Set());
+    } else {
+        setSelectedStudentIds(new Set(filteredStudents.map(s => s.id)));
+    }
+  };
+
+  const handleBillSelected = async () => {
+    if (!billingStructure) return;
+    setBillingIds(prev => ({ ...prev, [billingStructure.id]: true }));
+    try {
+        const result = await billSelectedStudents(billingStructure.id, Array.from(selectedStudentIds), Number(discount));
+        if (result.error) {
+            setError(result.error);
+        } else {
+            setSuccess(`Billed ${result.createdCount} students (${result.skippedCount} skipped)`);
+            setBillingStructure(null);
+            setSelectedStudentIds(new Set());
+            setDiscount("");
+            router.refresh();
+        }
+    } catch {
+        setError("An unexpected error occurred.");
+    } finally {
+        setBillingIds(prev => ({ ...prev, [billingStructure.id]: false }));
     }
   };
 
@@ -213,14 +262,24 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
                             {loadingIds[fs.id] ? "Updating..." : fs.is_active ? "Deactivate" : "Activate"}
                         </Button>
                         {fs.is_active && (
-                            <Button
-                                variant="default"
-                                size="sm"
-                                disabled={billingIds[fs.id]}
-                                onClick={() => handleBill(fs.id)}
-                            >
-                                {billingIds[fs.id] ? "Billing..." : "Bill All"}
-                            </Button>
+                            <>
+                                <Button
+                                    variant="default"
+                                    size="sm"
+                                    disabled={billingIds[fs.id]}
+                                    onClick={() => handleBill(fs.id)}
+                                >
+                                    {billingIds[fs.id] ? "Billing..." : "Bill All"}
+                                </Button>
+                                <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    className="ml-2"
+                                    onClick={() => setBillingStructure(fs)}
+                                >
+                                    Bill Students
+                                </Button>
+                            </>
                         )}
                         {rowErrors[fs.id] && <p className="text-xs text-destructive mt-1">{rowErrors[fs.id]}</p>}
                     </TableCell>
@@ -237,6 +296,40 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
           </Table>
         </CardContent>
       </Card>
+
+      {/* Bill Students Modal */}
+      {billingStructure && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <Card className="w-full max-w-2xl max-h-[80vh] flex flex-col">
+                <CardHeader>
+                    <CardTitle>Bill Students: {billingStructure.name} ({billingStructure.term_label})</CardTitle>
+                </CardHeader>
+                <CardContent className="flex-1 overflow-auto">
+                    <div className="flex gap-2 mb-4">
+                        <Input placeholder="Search students..." value={studentSearch} onChange={e => setStudentSearch(e.target.value)} />
+                        <Input type="number" placeholder="Discount (UGX)" value={discount} onChange={e => setDiscount(e.target.value)} />
+                    </div>
+                    <Button variant="outline" size="sm" onClick={toggleAllStudents} className="mb-2">
+                        {selectedStudentIds.size === filteredStudents.length ? "Deselect All" : "Select All Filtered"}
+                    </Button>
+                    <div className="border rounded-md max-h-60 overflow-auto">
+                        {filteredStudents.map(s => (
+                            <div key={s.id} className="flex items-center gap-2 p-2 border-b last:border-b-0">
+                                <input type="checkbox" checked={selectedStudentIds.has(s.id)} onChange={() => toggleStudent(s.id)} />
+                                <span>{s.full_name} ({s.admission_number})</span>
+                            </div>
+                        ))}
+                    </div>
+                </CardContent>
+                <div className="p-4 border-t flex justify-end gap-2">
+                    <Button variant="outline" onClick={() => setBillingStructure(null)}>Cancel</Button>
+                    <Button onClick={handleBillSelected} disabled={selectedStudentIds.size === 0 || billingIds[billingStructure.id]}>
+                        {billingIds[billingStructure.id] ? "Billing..." : `Bill ${selectedStudentIds.size} Students`}
+                    </Button>
+                </div>
+            </Card>
+        </div>
+      )}
     </div>
   );
 }
