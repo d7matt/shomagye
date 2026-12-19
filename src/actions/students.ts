@@ -349,29 +349,30 @@ export async function getStudents() {
     const { supabase, actor } = await requireFinanceActor();
     if (!actor) return [];
 
-    const { data, error } = await supabase
-      .from("students")
-      .select("id, full_name, admission_no")
-      .eq("school_id", actor.school_id);
+    console.log("Fetching students for school_id:", actor.school_id);
+        const { data, error, count } = await supabase
+          .from("students")
+          .select("id, full_name, admission_number")
+          .eq("school_id", actor.school_id);
+    
+        console.log("Students debug:", { count, dataLength: data?.length, error });
 
-    if (error) {
-      console.error("Error fetching students:", {
-        code: error.code,
-        message: error.message,
-        details: error.details,
-        hint: error.hint,
-        schoolId: actor.school_id
-      });
-      return [];
-    }
+        if (error) {
+          console.error("Error fetching students:", {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+            schoolId: actor.school_id
+          });
+          return [];
+        }
 
-    console.log(`Successfully fetched ${data?.length || 0} students from server.`);
-
-    return (data || []).map((s: Record<string, unknown>) => ({
-      id: String(s.id),
-      full_name: String(s.full_name || "Unknown"),
-      admission_number: String(s.admission_no || "N/A")
-    }));
+        return (data || []).map((s: Record<string, unknown>) => ({
+          id: String(s.id),
+          full_name: String(s.full_name || "Unknown"),
+          admission_number: String(s.admission_number || s.admission_no || "N/A")
+        }));
   } catch {
     return [];
   }
