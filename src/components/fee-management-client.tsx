@@ -49,6 +49,7 @@ export default function FeeManagementClient({ feeStructures, students }: { feeSt
   const [structures, setStructures] = useState(feeStructures);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loadingIds, setLoadingIds] = useState<Record<string, boolean>>({});
   const [billingIds, setBillingIds] = useState<Record<string, boolean>>({});
@@ -143,9 +144,17 @@ export default function FeeManagementClient({ feeStructures, students }: { feeSt
   const handleBillSelected = async () => {
     if (!billingStructure) return;
     setBillingIds(prev => ({ ...prev, [billingStructure.id]: true }));
+    setError(null);
+    setWarning(null);
+    setSuccess(null);
     try {
         const result = await billSelectedStudents(billingStructure.id, Array.from(selectedStudentIds), Number(discount));
-        if (result.error) {
+        if (result.error === "No new invoices created - all selected students already have invoices for this fee structure/term.") {
+            setWarning(result.error);
+            setBillingStructure(null);
+            setSelectedStudentIds(new Set());
+            setDiscount("");
+        } else if (result.error) {
             setError(result.error);
         } else {
             setSuccess(`Billed ${result.createdCount} students (${result.skippedCount} skipped)`);
@@ -213,6 +222,7 @@ export default function FeeManagementClient({ feeStructures, students }: { feeSt
               </Button>
             </div>
             {error && <div className="col-span-full p-3 rounded-md bg-destructive/10 text-destructive text-sm">{error}</div>}
+            {warning && <div className="col-span-full p-3 rounded-md bg-amber-500/10 text-amber-700 text-sm">{warning}</div>}
             {success && <div className="col-span-full p-3 rounded-md bg-green-500/10 text-green-700 text-sm">{success}</div>}
           </form>
         </CardContent>
