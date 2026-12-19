@@ -59,7 +59,7 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
           <CardTitle>Create Fee Structure</CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+          <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
             <div className="space-y-2">
               <label className="text-sm font-medium">Fee Name</label>
               <Input {...register("name")} placeholder="e.g. Tuition Fee" />
@@ -77,9 +77,11 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
               <p className="text-[0.7rem] text-muted-foreground">Format: Term X YYYY</p>
               {errors.term_label && <p className="text-xs text-destructive">{errors.term_label.message}</p>}
             </div>
-            <Button disabled={loading}>
-                {loading ? "Creating..." : "Create Structure"}
-            </Button>
+            <div className="md:mt-6">
+              <Button disabled={loading} className="w-full">
+                  {loading ? "Creating..." : "Create Structure"}
+              </Button>
+            </div>
           </form>
         </CardContent>
       </Card>

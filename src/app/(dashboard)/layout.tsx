@@ -10,7 +10,7 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-screen flex-col bg-background overflow-x-hidden">
       <Suspense fallback={null}>
         <AuthGuard />
       </Suspense>
@@ -23,7 +23,7 @@ export default async function DashboardLayout({
           <Button type="submit" variant="ghost" size="sm">Sign Out</Button>
         </form>
       </header>
-      <main className="flex-1 p-6 md:p-8">{children}</main>
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-8">{children}</main>
     </div>
   );
 }

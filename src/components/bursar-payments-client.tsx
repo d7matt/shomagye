@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
 import { formatUGX } from "@/lib/formatters";
 import { StatusBadge } from "@/components/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -104,62 +103,62 @@ export function BursarPaymentsClient({ initialData }: BursarPaymentsClientProps)
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
+        <Card className="min-w-0">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Collected (UGX)</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Collected (UGX)</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">
+            <div className="text-2xl font-bold text-foreground truncate">
               {loading || isPending ? <Skeleton className="h-8 w-24" /> : formatUgx(data?.totalCollected ?? 0)}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">Unified ledger collections</p>
+            <p className="text-xs text-muted-foreground mt-1 truncate">Unified ledger collections</p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Channel Split</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Channel Split</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-sm font-medium space-y-1">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">SchoolPay:</span>
-                <span className="font-semibold">{formatUgx(data?.channelTotals.schoolpay ?? 0)}</span>
+              <div className="flex justify-between truncate">
+                <span className="text-muted-foreground truncate">SchoolPay:</span>
+                <span className="font-semibold truncate">{formatUgx(data?.channelTotals.schoolpay ?? 0)}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">MoMo Pay:</span>
-                <span className="font-semibold">{formatUgx(data?.channelTotals.momo_pay ?? 0)}</span>
+              <div className="flex justify-between truncate">
+                <span className="text-muted-foreground truncate">MoMo Pay:</span>
+                <span className="font-semibold truncate">{formatUgx(data?.channelTotals.momo_pay ?? 0)}</span>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Open Balances</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Open Balances</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">
+            <div className="text-2xl font-bold text-foreground truncate">
               {loading || isPending ? <Skeleton className="h-8 w-24" /> : formatUgx(data?.openInvoicesBalance ?? 0)}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">Outstanding fee invoices</p>
+            <p className="text-xs text-muted-foreground mt-1 truncate">Outstanding fee invoices</p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Unmatched Queues</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Unmatched Queues</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex gap-2">
-              <Badge variant="outline" className="text-xs">
+              <Badge variant="outline" className="text-xs truncate">
                 SchoolPay: {data?.unmatchedSchoolPayCount ?? 0}
               </Badge>
-              <Badge variant="outline" className="text-xs">
+              <Badge variant="outline" className="text-xs truncate">
                 MoMo: {data?.unmatchedMoMoCount ?? 0}
               </Badge>
             </div>
-            <p className="text-xs text-muted-foreground mt-2">Requires manual reconciliation</p>
+            <p className="text-xs text-muted-foreground mt-2 truncate">Requires manual reconciliation</p>
           </CardContent>
         </Card>
       </div>

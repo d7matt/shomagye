@@ -18,38 +18,38 @@ async function DashboardOverview() {
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-      <Card>
+    <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+      <Card className="min-w-0">
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">Total Collected</CardTitle>
+          <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Collected</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-2xl font-bold">{formatUGX(data.totalCollected)}</p>
+          <p className="text-2xl font-bold truncate">{formatUGX(data.totalCollected)}</p>
         </CardContent>
       </Card>
-      <Card>
+      <Card className="min-w-0">
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">Pending Reconciliation</CardTitle>
+          <CardTitle className="text-sm font-medium text-muted-foreground truncate">Pending Reconciliation</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-2xl font-bold">{data.unmatchedSchoolPayCount + data.unmatchedMoMoCount}</p>
+          <p className="text-2xl font-bold truncate">{data.unmatchedSchoolPayCount + data.unmatchedMoMoCount}</p>
         </CardContent>
       </Card>
-      <Card>
+      <Card className="min-w-0">
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">SchoolPay vs MoMo</CardTitle>
+          <CardTitle className="text-sm font-medium text-muted-foreground truncate">SchoolPay vs MoMo</CardTitle>
         </CardHeader>
         <CardContent className="space-y-1 text-sm">
-          <p className="flex justify-between"><span>SchoolPay:</span> <span className="font-medium">{formatUGX(data.channelTotals.schoolpay)}</span></p>
-          <p className="flex justify-between"><span>MoMo:</span> <span className="font-medium">{formatUGX(data.channelTotals.momo_pay)}</span></p>
+          <p className="flex justify-between truncate"><span>SchoolPay:</span> <span className="font-medium">{formatUGX(data.channelTotals.schoolpay)}</span></p>
+          <p className="flex justify-between truncate"><span>MoMo:</span> <span className="font-medium">{formatUGX(data.channelTotals.momo_pay)}</span></p>
         </CardContent>
       </Card>
-      <Card>
+      <Card className="min-w-0">
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">Fee Compliance</CardTitle>
+          <CardTitle className="text-sm font-medium text-muted-foreground truncate">Fee Compliance</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-lg font-medium">{formatUGX(data.openInvoicesBalance)} <span className="text-muted-foreground text-sm font-normal">outstanding</span></p>
+          <p className="text-lg font-medium truncate">{formatUGX(data.openInvoicesBalance)} <span className="text-muted-foreground text-sm font-normal">outstanding</span></p>
         </CardContent>
       </Card>
     </div>
