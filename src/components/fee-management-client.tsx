@@ -75,12 +75,14 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
 
   const handleBill = async (id: string) => {
     setBillingIds(prev => ({ ...prev, [id]: true }));
+    setRowErrors(prev => ({ ...prev, [id]: null }));
     try {
         const result = await billActiveStudents(id);
         if (result.error) {
             setRowErrors(prev => ({ ...prev, [id]: result.error || "Failed to bill" }));
         } else {
-            alert("Students billed successfully");
+            setSuccess("Students billed successfully");
+            router.refresh();
         }
     } catch {
         setRowErrors(prev => ({ ...prev, [id]: "An unexpected error occurred" }));

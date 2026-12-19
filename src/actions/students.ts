@@ -263,3 +263,50 @@ export async function recordFeePayment(
         return { error: e instanceof Error ? e.message : "Failed to record payment" };
     }
 }
+
+export interface StudentFeeInvoice {
+  id: string;
+  school_id: string;
+  student_id: string;
+  term_label: string;
+  amount_ugx: number;
+  balance_ugx: number;
+  status: string;
+  due_date?: string | null;
+  created_at: string;
+}
+
+export interface StudentFeeInvoicesResult {
+  invoices: StudentFeeInvoice[];
+  schoolName: string;
+  error?: string;
+}
+
+export async function getStudentFeeInvoices(studentId: string): Promise<StudentFeeInvoicesResult> {
+    try {
+        const { supabase, actor } = await requireFinanceActor();
+        if (!actor) return { error: "Unauthorized", invoices: [], schoolName: "School" };
+
+        const { data: schoolData } = await supabase
+            .from("schools")
+            .select("name")
+            .eq("id", actor.school_id)
+            .single();
+
+        const schoolName = (schoolData as { name: string } | null)?.name || "Shomagye School";
+
+        const { data: invoices, error } = await supabase
+            .from("fee_invoices")
+            .select("*")
+            .eq("school_id", actor.school_id)
+            .eq("student_id", studentId)
+            .order("created_at", { ascending: false });
+
+        if (error) return { error: error.message, invoices: [], schoolName };
+
+        const invoiceRows = (invoices || []) as unknown as StudentFeeInvoice[];
+        return { invoices: invoiceRows, schoolName };
+    } catch (e) {
+        return { error: e instanceof Error ? e.message : "Failed to load invoices", invoices: [], schoolName: "Shomagye School" };
+    }
+}

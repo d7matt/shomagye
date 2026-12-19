@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StatusBadge } from "@/components/status-badge";
 import { formatUGX } from "@/lib/formatters";
-import { createStudent, updateStudent } from "@/actions/students";
+import Link from "next/link";
+import { createStudent, updateStudent, getStudentFeeInvoices, recordFeePayment } from "@/actions/students";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -27,6 +28,28 @@ export interface Student {
   lin?: string | null;
   schoolpay_code?: string | null;
   created_at: string;
+}
+
+export interface FeeInvoice {
+  id: string;
+  school_id: string;
+  student_id: string;
+  term_label: string;
+  amount_ugx: number;
+  balance_ugx: number;
+  status: string;
+  due_date?: string | null;
+  created_at: string;
+}
+
+export interface PaymentReceiptDetails {
+  schoolName: string;
+  studentName: string;
+  admissionNo: string | null;
+  amountPaid: number;
+  remainingBalance: number;
+  method: string;
+  date: string;
 }
 
 const StudentFormSchema = z.object({
@@ -65,6 +88,151 @@ export function StudentsClient({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  const [paymentStudent, setPaymentStudent] = useState<Student | null>(null);
+  const [studentInvoices, setStudentInvoices] = useState<FeeInvoice[]>([]);
+  const [schoolName, setSchoolName] = useState<string>("School");
+  const [loadingInvoices, setLoadingInvoices] = useState(false);
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState<string>("");
+  const [paymentAmount, setPaymentAmount] = useState<string>("");
+  const [paymentMethod, setPaymentMethod] = useState<string>("cash");
+  const [externalRef, setExternalRef] = useState<string>("");
+  const [payerPhone, setPayerPhone] = useState<string>("");
+  const [paymentNotes, setPaymentNotes] = useState<string>("");
+  const [paymentResult, setPaymentResult] = useState<{ success: boolean; receiptId?: string; details?: PaymentReceiptDetails } | null>(null);
+  const [whatsappNotices, setWhatsappNotices] = useState<Record<string, string>>({});
+
+  const handleOpenPayment = async (student: Student, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setSelectedStudent(null);
+    setPaymentStudent(student);
+    setPaymentResult(null);
+    setError(null);
+    setSuccess(null);
+    setSelectedInvoiceId("");
+    setPaymentAmount("");
+    setPaymentMethod("cash");
+    setExternalRef("");
+    setPayerPhone(student.guardian_phone || "");
+    setPaymentNotes("");
+    setLoadingInvoices(true);
+
+    const res = await getStudentFeeInvoices(student.id);
+    setStudentInvoices(res.invoices);
+    setSchoolName(res.schoolName);
+    setLoadingInvoices(false);
+
+    const unpaid = res.invoices.filter((inv: FeeInvoice) => Number(inv.balance_ugx) > 0);
+    if (unpaid.length > 0) {
+      setSelectedInvoiceId(unpaid[0].id);
+      setPaymentAmount(String(unpaid[0].balance_ugx));
+    }
+  };
+
+  const handleWhatsAppReminder = async (student: Student, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    const normalized = normalizeUgandanPhone(student.guardian_phone);
+    if (!normalized) {
+      setWhatsappNotices(prev => ({
+        ...prev,
+        [student.id]: "Missing or invalid guardian phone number (must be 10 digits starting with 07)."
+      }));
+      return;
+    }
+    setWhatsappNotices(prev => {
+      const copy = { ...prev };
+      delete copy[student.id];
+      return copy;
+    });
+
+    const res = await getStudentFeeInvoices(student.id);
+    const invoices = res.invoices;
+    let billed = 0;
+    let paid = 0;
+    let balance = 0;
+    let termLabel = "Current Term";
+
+    if (invoices.length > 0) {
+      const latest = invoices[0];
+      billed = Number(latest.amount_ugx || 0);
+      balance = Number(latest.balance_ugx || 0);
+      paid = billed - balance;
+      termLabel = latest.term_label || "Current Term";
+    }
+
+    const text = encodeURIComponent(
+      `Hello from ${res.schoolName},\n\n` +
+      `Fee reminder for student: ${student.full_name} (Admission No: ${student.admission_number || 'N/A'}).\n` +
+      `Term: ${termLabel}\n` +
+      `Billed: UGX ${billed.toLocaleString()}\n` +
+      `Paid: UGX ${paid.toLocaleString()}\n` +
+      `Balance: UGX ${balance.toLocaleString()}\n\n` +
+      `Please clear the balance at your earliest convenience. Thank you!`
+    );
+
+    window.open(`https://wa.me/${normalized}?text=${text}`, "_blank", "noopener,noreferrer");
+  };
+
+  function normalizeUgandanPhone(phone?: string | null): string | null {
+    if (!phone) return null;
+    const cleaned = phone.replace(/[\s\-\(\)\+]/g, "").trim();
+    if (/^07\d{8}$/.test(cleaned)) {
+      return "256" + cleaned.slice(1);
+    }
+    if (/^2567\d{8}$/.test(cleaned)) {
+      return cleaned;
+    }
+    return null;
+  }
+
+  const handleRecordPaymentSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!paymentStudent || !selectedInvoiceId) return;
+    setError(null);
+    setSuccess(null);
+
+    const amt = Number(paymentAmount);
+    if (isNaN(amt) || amt <= 0) {
+      setError("Please enter a valid payment amount.");
+      return;
+    }
+
+    startTransition(async () => {
+      const receiptId = `RCP-${Math.floor(100000 + Math.random() * 900000)}`;
+      const res = await recordFeePayment(
+        selectedInvoiceId,
+        amt,
+        paymentMethod,
+        externalRef || undefined,
+        payerPhone || undefined,
+        paymentNotes || undefined
+      );
+
+      if (res.error) {
+        setError(res.error);
+      } else {
+        setSuccess("Payment recorded successfully!");
+        router.refresh();
+
+        const targetInvoice = studentInvoices.find((i: FeeInvoice) => i.id === selectedInvoiceId);
+        const remainingBalance = Math.max(0, Number(targetInvoice?.balance_ugx || 0) - amt);
+
+        setPaymentResult({
+          success: true,
+          receiptId,
+          details: {
+            schoolName,
+            studentName: paymentStudent.full_name,
+            admissionNo: paymentStudent.admission_number,
+            amountPaid: amt,
+            remainingBalance,
+            method: paymentMethod,
+            date: new Date().toLocaleDateString(),
+          }
+        });
+      }
+    });
+  };
 
   const { register, handleSubmit, reset, formState: { errors: formErrors }, setValue } = useForm<StudentFormValues>({
     resolver: zodResolver(StudentFormSchema),
@@ -290,10 +458,15 @@ export function StudentsClient({
                     />
                   </TableCell>
                   <TableCell>
-                    <div className="flex gap-2">
-                      <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setEditingStudent(student); }}>Edit</Button>
-                      <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); alert("Record Payment Coming Soon"); }}>Record Payment</Button>
-                      <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); alert("WhatsApp Reminder Coming Soon"); }}>WhatsApp Reminder</Button>
+                    <div className="flex flex-col gap-1">
+                      <div className="flex gap-2">
+                        <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setEditingStudent(student); }}>Edit</Button>
+                        <Button variant="ghost" size="sm" onClick={(e) => handleOpenPayment(student, e)}>Record Payment</Button>
+                        <Button variant="ghost" size="sm" onClick={(e) => handleWhatsAppReminder(student, e)}>WhatsApp Reminder</Button>
+                      </div>
+                      {whatsappNotices[student.id] && (
+                        <span className="text-xs text-destructive">{whatsappNotices[student.id]}</span>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -344,12 +517,148 @@ export function StudentsClient({
                 <p>{selectedStudent.guardian_name}</p>
                 <p>{selectedStudent.guardian_phone}</p>
               </div>
-              <div className="flex gap-2">
-                <Button onClick={() => { setSelectedStudent(null); setEditingStudent(selectedStudent); }}>Edit</Button>
-                <Button variant="outline" onClick={() => alert("Record Payment Coming Soon")}>Record Payment</Button>
-                <Button variant="outline" onClick={() => alert("WhatsApp Reminder Coming Soon")}>WhatsApp Reminder</Button>
+              <div className="space-y-2">
+                <div className="flex gap-2">
+                  <Button onClick={() => { setSelectedStudent(null); setEditingStudent(selectedStudent); }}>Edit</Button>
+                  <Button variant="outline" onClick={(e) => handleOpenPayment(selectedStudent, e)}>Record Payment</Button>
+                  <Button variant="outline" onClick={(e) => handleWhatsAppReminder(selectedStudent, e)}>WhatsApp Reminder</Button>
+                </div>
+                {whatsappNotices[selectedStudent.id] && (
+                  <p className="text-xs text-destructive">{whatsappNotices[selectedStudent.id]}</p>
+                )}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {paymentStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setPaymentStudent(null)}>
+          <div className="bg-background rounded-lg shadow-lg w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold">Record Payment: {paymentStudent.full_name}</h2>
+              <Button variant="ghost" onClick={() => setPaymentStudent(null)}>Close</Button>
+            </div>
+
+            {paymentResult?.success && paymentResult.details ? (
+              <div className="space-y-6">
+                <div id="printable-receipt" className="border p-6 rounded-lg space-y-4 bg-white text-black shadow-sm">
+                  <div className="text-center border-b pb-4">
+                    <h3 className="text-xl font-bold">{paymentResult.details.schoolName}</h3>
+                    <p className="text-sm text-gray-600">Official Fee Payment Receipt</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-sm">
+                    <div><span className="font-semibold">Receipt ID:</span> {paymentResult.receiptId}</div>
+                    <div><span className="font-semibold">Date:</span> {paymentResult.details.date}</div>
+                    <div><span className="font-semibold">Student Name:</span> {paymentResult.details.studentName}</div>
+                    <div><span className="font-semibold">Admission No:</span> {paymentResult.details.admissionNo || 'N/A'}</div>
+                    <div><span className="font-semibold">Method:</span> <span className="capitalize">{paymentResult.details.method}</span></div>
+                    <div><span className="font-semibold">Amount Paid:</span> UGX {paymentResult.details.amountPaid.toLocaleString()}</div>
+                    <div className="col-span-2"><span className="font-semibold">Remaining Balance:</span> UGX {paymentResult.details.remainingBalance.toLocaleString()}</div>
+                  </div>
+                  <div className="text-center text-xs text-gray-500 pt-4 border-t">
+                    Thank you for your payment!
+                  </div>
+                </div>
+                <div className="flex gap-2 justify-end">
+                  <Button onClick={() => window.print()} variant="default">Print Receipt</Button>
+                  <Button onClick={() => setPaymentStudent(null)} variant="outline">Done</Button>
+                </div>
+              </div>
+            ) : loadingInvoices ? (
+              <div className="py-8 text-center text-muted-foreground">Loading fee invoices...</div>
+            ) : studentInvoices.filter((inv: FeeInvoice) => Number(inv.balance_ugx) > 0).length === 0 ? (
+              <div className="p-6 rounded-md bg-muted text-center space-y-3">
+                <p className="text-sm text-muted-foreground">This student has no unpaid or partial fee invoices.</p>
+                <Link href="/fees" className="text-sm text-primary underline block font-medium">
+                  Go to /fees to manage or create fee invoices
+                </Link>
+                <div className="pt-2">
+                  <Button variant="outline" onClick={() => setPaymentStudent(null)}>Close</Button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleRecordPaymentSubmit} className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium">Select Unpaid/Partial Invoice</label>
+                  <select 
+                    className="w-full mt-1 border rounded-md px-3 py-2 text-sm bg-background"
+                    value={selectedInvoiceId}
+                    onChange={(e) => {
+                      setSelectedInvoiceId(e.target.value);
+                      const inv = studentInvoices.find((i: FeeInvoice) => i.id === e.target.value);
+                      if (inv) setPaymentAmount(String(inv.balance_ugx));
+                    }}
+                  >
+                    {studentInvoices.filter((inv: FeeInvoice) => Number(inv.balance_ugx) > 0).map((inv: FeeInvoice) => (
+                      <option key={inv.id} value={inv.id}>
+                        {inv.term_label} - Billed: UGX {Number(inv.amount_ugx).toLocaleString()} (Balance: UGX {Number(inv.balance_ugx).toLocaleString()})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium">Amount Paid (UGX)</label>
+                  <Input 
+                    type="number"
+                    value={paymentAmount}
+                    onChange={(e) => setPaymentAmount(e.target.value)}
+                    required
+                    min={1}
+                  />
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium">Payment Method</label>
+                  <select 
+                    className="w-full mt-1 border rounded-md px-3 py-2 text-sm bg-background capitalize"
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value)}
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="momo_pay">Mobile Money (MoMo)</option>
+                    <option value="bank">Bank Deposit</option>
+                    <option value="schoolpay">SchoolPay</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium">External Reference / Transaction ID (Optional)</label>
+                  <Input 
+                    value={externalRef}
+                    onChange={(e) => setExternalRef(e.target.value)}
+                    placeholder="e.g. TXN123456"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium">Payer Phone (Optional)</label>
+                  <Input 
+                    value={payerPhone}
+                    onChange={(e) => setPayerPhone(e.target.value)}
+                    placeholder="07XXXXXXXX"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium">Notes (Optional)</label>
+                  <Input 
+                    value={paymentNotes}
+                    onChange={(e) => setPaymentNotes(e.target.value)}
+                    placeholder="Additional notes"
+                  />
+                </div>
+
+                {error && <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm">{error}</div>}
+                {success && <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm">{success}</div>}
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button type="button" variant="outline" onClick={() => setPaymentStudent(null)}>Cancel</Button>
+                  <Button type="submit" disabled={isPending}>{isPending ? "Recording..." : "Record Payment"}</Button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}
