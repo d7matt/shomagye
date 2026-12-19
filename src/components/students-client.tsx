@@ -18,12 +18,15 @@ export interface Student {
   admission_number: string;
   full_name: string;
   residency: string;
-  gender?: string;
-  class_name?: string;
-  stream?: string;
-  guardian_name?: string;
-  guardian_phone?: string;
+  gender?: string | null;
+  class_name?: string | null;
+  stream?: string | null;
+  guardian_name?: string | null;
+  guardian_phone?: string | null;
   is_active: boolean;
+  lin?: string | null;
+  schoolpay_code?: string | null;
+  created_at: string;
 }
 
 const StudentFormSchema = z.object({
@@ -58,6 +61,7 @@ export function StudentsClient({
   const [search, setSearch] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -76,7 +80,7 @@ export function StudentsClient({
   useEffect(() => {
     if (editingStudent) {
         setValue("full_name", editingStudent.full_name);
-        setValue("admission_number", editingStudent.admission_number);
+        setValue("admission_number", editingStudent.admission_number || "");
         setValue("class_name", editingStudent.class_name || "");
         setValue("stream", editingStudent.stream || "");
         setValue("gender", (editingStudent.gender === "female" ? "female" : "male") as "male" | "female");
@@ -95,11 +99,20 @@ export function StudentsClient({
       const payload = {
         ...data,
         guardian_phone: data.guardian_phone.replace(/[\s\-\(\)\+]/g, "").trim(),
-        discount_ugx: Number(data.discount_ugx || 0),
       };
 
       if (editingStudent) {
-        const result = await updateStudent(editingStudent.id, payload);
+        // Only include fields that have changed
+        const updatePayload: Parameters<typeof updateStudent>[1] = {};
+        if (data.full_name !== editingStudent.full_name) updatePayload.full_name = data.full_name;
+        if (data.class_name !== editingStudent.class_name) updatePayload.class_name = data.class_name;
+        if (data.stream !== editingStudent.stream) updatePayload.stream = data.stream;
+        if (data.gender !== editingStudent.gender) updatePayload.gender = data.gender as "male" | "female";
+        if (data.residency !== editingStudent.residency) updatePayload.residency = data.residency as "day" | "boarding";
+        if (data.guardian_name !== editingStudent.guardian_name) updatePayload.guardian_name = data.guardian_name;
+        if (payload.guardian_phone !== editingStudent.guardian_phone) updatePayload.guardian_phone = payload.guardian_phone;
+
+        const result = await updateStudent(editingStudent.id, updatePayload);
         if (result.error) {
           setError(result.error);
         } else {
@@ -109,7 +122,7 @@ export function StudentsClient({
           router.refresh();
         }
       } else {
-        const result = await createStudent(payload);
+        const result = await createStudent({ ...payload, discount_ugx: Number(data.discount_ugx || 0) });
         if (result.error) {
           setError(result.error);
         } else {
@@ -226,11 +239,13 @@ export function StudentsClient({
                 {formErrors.guardian_phone && <p className="text-xs text-destructive">{formErrors.guardian_phone.message}</p>}
               </div>
 
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Discount (UGX)</label>
-                <Input {...register("discount_ugx")} type="number" placeholder="0" />
-                {formErrors.discount_ugx && <p className="text-xs text-destructive">{formErrors.discount_ugx.message}</p>}
-              </div>
+              {!editingStudent && (
+                <div className="space-y-2">
+                    <label className="text-sm font-medium">Discount (UGX)</label>
+                    <Input {...register("discount_ugx")} type="number" placeholder="0" />
+                    {formErrors.discount_ugx && <p className="text-xs text-destructive">{formErrors.discount_ugx.message}</p>}
+                </div>
+              )}
 
               <div className="col-span-full md:mt-2">
                 <Button type="submit" disabled={isPending} className="w-full md:w-auto">
@@ -264,7 +279,7 @@ export function StudentsClient({
           <TableBody>
             {filtered.length > 0 ? (
               filtered.map(student => (
-                <TableRow key={student.id}>
+                <TableRow key={student.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setSelectedStudent(student)}>
                   <TableCell>{student.admission_number}</TableCell>
                   <TableCell>{student.full_name}</TableCell>
                   <TableCell className="capitalize">{student.residency}</TableCell>
@@ -276,9 +291,9 @@ export function StudentsClient({
                   </TableCell>
                   <TableCell>
                     <div className="flex gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => setEditingStudent(student)}>Edit</Button>
-                      <Button variant="ghost" size="sm" onClick={() => alert("Record Payment Coming Soon")}>Record Payment</Button>
-                      <Button variant="ghost" size="sm" onClick={() => alert("WhatsApp Reminder Coming Soon")}>WhatsApp Reminder</Button>
+                      <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setEditingStudent(student); }}>Edit</Button>
+                      <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); alert("Record Payment Coming Soon"); }}>Record Payment</Button>
+                      <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); alert("WhatsApp Reminder Coming Soon"); }}>WhatsApp Reminder</Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -293,6 +308,51 @@ export function StudentsClient({
           </TableBody>
         </Table>
       </div>
+
+      {selectedStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setSelectedStudent(null)}>
+          <div className="bg-background rounded-lg shadow-lg w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold">Student Details</h2>
+              <Button variant="ghost" onClick={() => setSelectedStudent(null)}>Close</Button>
+            </div>
+            <div className="space-y-6">
+              <div>
+                <h4 className="text-sm font-medium text-muted-foreground">Full Name</h4>
+                <p className="text-lg">{selectedStudent.full_name}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <h4 className="text-sm font-medium text-muted-foreground">Admission No</h4>
+                  <p>{selectedStudent.admission_number}</p>
+                </div>
+                <div>
+                  <h4 className="text-sm font-medium text-muted-foreground">Class/Stream</h4>
+                  <p>{selectedStudent.class_name} {selectedStudent.stream}</p>
+                </div>
+                <div>
+                  <h4 className="text-sm font-medium text-muted-foreground">Residency</h4>
+                  <p className="capitalize">{selectedStudent.residency}</p>
+                </div>
+                <div>
+                  <h4 className="text-sm font-medium text-muted-foreground">Gender</h4>
+                  <p className="capitalize">{selectedStudent.gender || 'N/A'}</p>
+                </div>
+              </div>
+              <div>
+                <h4 className="text-sm font-medium text-muted-foreground">Guardian Details</h4>
+                <p>{selectedStudent.guardian_name}</p>
+                <p>{selectedStudent.guardian_phone}</p>
+              </div>
+              <div className="flex gap-2">
+                <Button onClick={() => { setSelectedStudent(null); setEditingStudent(selectedStudent); }}>Edit</Button>
+                <Button variant="outline" onClick={() => alert("Record Payment Coming Soon")}>Record Payment</Button>
+                <Button variant="outline" onClick={() => alert("WhatsApp Reminder Coming Soon")}>WhatsApp Reminder</Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

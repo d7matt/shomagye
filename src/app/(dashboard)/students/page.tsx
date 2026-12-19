@@ -10,7 +10,7 @@ async function StudentsContent() {
   
   const { data: students } = await supabase
     .from("students")
-    .select("id, residency, is_active, full_name, admission_number") as { data: Array<{ id: string; residency: string; is_active: boolean; full_name: string; admission_number: string }> | null };
+    .select("id, admission_number, lin, schoolpay_code, full_name, gender, residency, is_active, class_name, stream, guardian_name, guardian_phone, created_at") as { data: Array<{ id: string; admission_number: string; lin: string | null; schoolpay_code: string | null; full_name: string; gender: string | null; residency: string; is_active: boolean; class_name: string | null; stream: string | null; guardian_name: string | null; guardian_phone: string | null; created_at: string }> | null };
 
   const total = students?.length || 0;
   const day = students?.filter(s => s.residency === 'day').length || 0;
