@@ -1,7 +1,7 @@
 "use client";
 
 // Remove unused Skeleton import
-import { useState, useMemo } from "react";
+import { useState, useMemo, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -23,8 +23,11 @@ type FeeFormValues = z.infer<typeof FeeSchema>;
 
 export default function FeeManagementClient({ feeStructures }: { feeStructures: FeeStructure[] }) {
   const [loading, setLoading] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<FeeFormValues>({
+  const { register, handleSubmit, reset, formState: { errors: formErrors } } = useForm<FeeFormValues>({
     resolver: zodResolver(FeeSchema),
   });
 
@@ -35,21 +38,23 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
     );
   }, [feeStructures, search]);
 
-  const onSubmit: SubmitHandler<FeeFormValues> = async (data) => {
-    setLoading(true);
-    try {
-      await createFeeStructure({
-        name: data.name,
-        amount_ugx: Number(data.amount_ugx),
-        term_label: data.term_label,
-        is_active: true,
-      });
-      reset();
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
+  const onSubmit: SubmitHandler<FeeFormValues> = (data) => {
+    setError(null);
+    setSuccess(null);
+    startTransition(async () => {
+      try {
+        await createFeeStructure({
+          name: data.name,
+          amount_ugx: Number(data.amount_ugx),
+          term_label: data.term_label,
+          is_active: true,
+        });
+        reset();
+        setSuccess("Fee structure created successfully.");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "An unexpected error occurred.");
+      }
+    });
   };
 
   return (
@@ -63,25 +68,27 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
             <div className="space-y-2">
               <label className="text-sm font-medium">Fee Name</label>
               <Input {...register("name")} placeholder="e.g. Tuition Fee" />
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+              {formErrors.name && <p className="text-xs text-destructive">{formErrors.name.message}</p>}
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Amount (UGX)</label>
               <Input {...register("amount_ugx")} type="number" placeholder="e.g. 500000" />
               <p className="text-[0.7rem] text-muted-foreground">Enter amount in UGX (e.g. 500,000)</p>
-              {errors.amount_ugx && <p className="text-xs text-destructive">{errors.amount_ugx.message}</p>}
+              {formErrors.amount_ugx && <p className="text-xs text-destructive">{formErrors.amount_ugx.message}</p>}
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Term</label>
               <Input {...register("term_label")} placeholder="e.g. Term 1 2026" />
               <p className="text-[0.7rem] text-muted-foreground">Format: Term X YYYY</p>
-              {errors.term_label && <p className="text-xs text-destructive">{errors.term_label.message}</p>}
+              {formErrors.term_label && <p className="text-xs text-destructive">{formErrors.term_label.message}</p>}
             </div>
             <div className="md:mt-6">
-              <Button disabled={loading} className="w-full">
-                  {loading ? "Creating..." : "Create Structure"}
+              <Button type="submit" disabled={isPending} className="w-full">
+                  {isPending ? "Creating..." : "Create Structure"}
               </Button>
             </div>
+            {error && <div className="col-span-full p-3 rounded-md bg-destructive/10 text-destructive text-sm">{error}</div>}
+            {success && <div className="col-span-full p-3 rounded-md bg-green-500/10 text-green-700 text-sm">{success}</div>}
           </form>
         </CardContent>
       </Card>
