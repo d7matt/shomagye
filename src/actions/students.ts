@@ -48,7 +48,7 @@ export async function createStudent(data: z.infer<typeof StudentSchema>) {
       .insert({
         ...studentData,
         school_id: actor.school_id,
-        admission_number,
+        admission_no: admission_number,
         gender: validated.gender || "male",
         residency: validated.residency,
         is_active: true,
@@ -115,9 +115,15 @@ export async function updateStudent(id: string, data: {
         data.guardian_phone = cleanedPhone;
     }
 
+    const updatePayload: any = { ...data };
+    if (updatePayload.admission_number) {
+        updatePayload.admission_no = updatePayload.admission_number;
+        delete updatePayload.admission_number;
+    }
+
     const { data: student, error: updateError } = await supabase
       .from("students")
-      .update(data)
+      .update(updatePayload)
       .eq("id", id)
       .eq("school_id", actor.school_id)
       .select()
@@ -345,11 +351,16 @@ export async function getStudents() {
 
     const { data, error } = await supabase
       .from("students")
-      .select("id, full_name, admission_number, admission_no, is_active")
+      .select("id, full_name, admission_no, is_active")
       .eq("school_id", actor.school_id);
 
     if (error) {
-      console.error("Error fetching students:", error);
+      console.error("Error fetching students:", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint
+      });
       return [];
     }
     
@@ -366,7 +377,7 @@ export async function getStudents() {
       .map((s: Record<string, unknown>) => ({
       id: String(s.id),
       full_name: String(s.full_name || "Unknown"),
-      admission_number: String(s.admission_number || s.admission_no || "N/A"),
+      admission_number: String(s.admission_no || "N/A"),
       is_active: Boolean(s.is_active)
     }));
   } catch {
