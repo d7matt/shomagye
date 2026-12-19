@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StatusBadge } from "@/components/status-badge";
 import { formatUGX } from "@/lib/formatters";
-import { createStudent } from "@/actions/students";
+import { createStudent, updateStudent } from "@/actions/students";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -57,11 +57,12 @@ export function StudentsClient({
   const [kpiCounts, setKpiCounts] = useState(kpis);
   const [search, setSearch] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const { register, handleSubmit, reset, formState: { errors: formErrors } } = useForm<StudentFormValues>({
+  const { register, handleSubmit, reset, formState: { errors: formErrors }, setValue } = useForm<StudentFormValues>({
     resolver: zodResolver(StudentFormSchema),
     defaultValues: {
       gender: "male",
@@ -72,6 +73,21 @@ export function StudentsClient({
     }
   });
 
+  useEffect(() => {
+    if (editingStudent) {
+        setValue("full_name", editingStudent.full_name);
+        setValue("admission_number", editingStudent.admission_number);
+        setValue("class_name", editingStudent.class_name || "");
+        setValue("stream", editingStudent.stream || "");
+        setValue("gender", (editingStudent.gender === "female" ? "female" : "male") as "male" | "female");
+        setValue("residency", (editingStudent.residency === "boarding" ? "boarding" : "day") as "day" | "boarding");
+        setValue("guardian_name", editingStudent.guardian_name || "");
+        setValue("guardian_phone", editingStudent.guardian_phone || "");
+    } else {
+        reset();
+    }
+  }, [editingStudent, setValue, reset]);
+
   const onSubmit: SubmitHandler<StudentFormValues> = (data) => {
     setError(null);
     setSuccess(null);
@@ -81,22 +97,35 @@ export function StudentsClient({
         guardian_phone: data.guardian_phone.replace(/[\s\-\(\)\+]/g, "").trim(),
         discount_ugx: Number(data.discount_ugx || 0),
       };
-      const result = await createStudent(payload);
-      if (result.error) {
-        setError(result.error);
-      } else {
-        reset();
-        setSuccess("Student created successfully.");
-        if (result.student) {
-          const newStudent = result.student as unknown as Student;
-          setStudents(prev => [newStudent, ...prev]);
-          setKpiCounts(prev => ({
-            total: prev.total + 1,
-            day: newStudent.residency === 'day' ? prev.day + 1 : prev.day,
-            boarding: newStudent.residency === 'boarding' ? prev.boarding + 1 : prev.boarding,
-          }));
+
+      if (editingStudent) {
+        const result = await updateStudent(editingStudent.id, payload);
+        if (result.error) {
+          setError(result.error);
+        } else {
+          setSuccess("Student updated successfully.");
+          setStudents(prev => prev.map(s => s.id === editingStudent.id ? { ...s, ...result.student } : s));
+          setEditingStudent(null);
+          router.refresh();
         }
-        router.refresh();
+      } else {
+        const result = await createStudent(payload);
+        if (result.error) {
+          setError(result.error);
+        } else {
+          reset();
+          setSuccess("Student created successfully.");
+          if (result.student) {
+            const newStudent = result.student as unknown as Student;
+            setStudents(prev => [newStudent, ...prev]);
+            setKpiCounts(prev => ({
+              total: prev.total + 1,
+              day: newStudent.residency === 'day' ? prev.day + 1 : prev.day,
+              boarding: newStudent.residency === 'boarding' ? prev.boarding + 1 : prev.boarding,
+            }));
+          }
+          router.refresh();
+        }
       }
     });
   };
@@ -130,10 +159,10 @@ export function StudentsClient({
         </Button>
       </div>
 
-      {showAddForm && (
+      {(showAddForm || editingStudent) && (
         <Card>
           <CardHeader>
-            <CardTitle>Add New Student</CardTitle>
+            <CardTitle>{editingStudent ? "Edit Student" : "Add New Student"}</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
@@ -205,8 +234,13 @@ export function StudentsClient({
 
               <div className="col-span-full md:mt-2">
                 <Button type="submit" disabled={isPending} className="w-full md:w-auto">
-                  {isPending ? "Adding Student..." : "Create Student"}
+                  {isPending ? "Saving..." : (editingStudent ? "Update Student" : "Create Student")}
                 </Button>
+                {editingStudent && (
+                    <Button type="button" variant="outline" onClick={() => setEditingStudent(null)} className="ml-2 w-full md:w-auto">
+                        Cancel Edit
+                    </Button>
+                )}
               </div>
 
               {error && <div className="col-span-full p-3 rounded-md bg-destructive/10 text-destructive text-sm">{error}</div>}
@@ -241,7 +275,11 @@ export function StudentsClient({
                     />
                   </TableCell>
                   <TableCell>
-                    <Button variant="ghost" size="sm">Edit</Button>
+                    <div className="flex gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => setEditingStudent(student)}>Edit</Button>
+                      <Button variant="ghost" size="sm" onClick={() => alert("Record Payment Coming Soon")}>Record Payment</Button>
+                      <Button variant="ghost" size="sm" onClick={() => alert("WhatsApp Reminder Coming Soon")}>WhatsApp Reminder</Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))

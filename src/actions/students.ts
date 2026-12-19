@@ -92,6 +92,46 @@ export async function createStudent(data: z.infer<typeof StudentSchema>) {
   }
 }
 
+export async function updateStudent(id: string, data: {
+  full_name?: string;
+  admission_number?: string;
+  class_name?: string;
+  stream?: string;
+  gender?: "male" | "female";
+  residency?: "day" | "boarding";
+  guardian_name?: string;
+  guardian_phone?: string;
+  is_active?: boolean;
+}) {
+  try {
+    const { supabase, actor } = await requireFinanceActor();
+    if (!actor) return { error: "Unauthorized" };
+
+    if (data.guardian_phone) {
+        const cleanedPhone = data.guardian_phone.replace(/[\s\-\(\)\+]/g, "").trim();
+        if (!/^07\d{8}$/.test(cleanedPhone)) {
+            return { error: "Guardian phone must be a valid Ugandan phone number starting with 07 followed by 8 digits (e.g. 0770000000)" };
+        }
+        data.guardian_phone = cleanedPhone;
+    }
+
+    const { data: student, error: updateError } = await supabase
+      .from("students")
+      .update(data)
+      .eq("id", id)
+      .eq("school_id", actor.school_id)
+      .select()
+      .single();
+
+    if (updateError) return { error: updateError.message };
+
+    revalidatePath("/students");
+    return { success: true, student };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed to update student" };
+  }
+}
+
 export async function bulkImportStudents(students: Array<Record<string, unknown>>) {
     try {
         const { supabase, actor } = await requireFinanceActor();
