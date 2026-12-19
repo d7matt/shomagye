@@ -19,7 +19,14 @@ async function AttendanceContent() {
     .eq("school_id", profile.school_id)
     .eq("status", "active")).data as Array<{ id: string; full_name?: string }> : [];
 
-  return <AttendanceClient initialStudents={students || []} initialStaff={staff || []} />;
+  const gatePasses = profile?.school_id ? (await supabase
+    .from("boarding_gate_passes")
+    .select("*, students(full_name, class_name)")
+    .eq("school_id", profile.school_id)
+    .order("created_at", { ascending: false })
+    .limit(50)).data || [] : [];
+
+  return <AttendanceClient initialStudents={students || []} initialStaff={staff || []} initialGatePasses={gatePasses} />;
 }
 
 export default function AttendancePage() {

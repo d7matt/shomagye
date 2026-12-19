@@ -7,9 +7,10 @@ import { Card } from "@/components/ui/card";
 import { saveStudentAttendanceBatch, issueGatePass, clockStaffAttendance } from "@/actions/campus";
 // import { format } from "date-fns-tz";
 
-export function AttendanceClient({ initialStudents, initialStaff }: { 
+export function AttendanceClient({ initialStudents, initialStaff, initialGatePasses = [] }: { 
     initialStudents: Array<{ id: string; full_name?: string; admission_number?: string; class_name?: string | null; [key: string]: unknown }>;
     initialStaff: Array<{ id: string; full_name?: string; [key: string]: unknown }>;
+    initialGatePasses?: Array<Record<string, unknown>>;
 }) {
   const [tab, setTab] = useState<"roll-call" | "staff" | "gate-pass">("roll-call");
   const [selectedClass, setSelectedClass] = useState<string>("all");
@@ -34,6 +35,14 @@ export function AttendanceClient({ initialStudents, initialStaff }: {
 
   const toggleStatus = (id: string, status: 'present' | 'absent' | 'late') => {
     setAttendance(prev => ({ ...prev, [id]: status }));
+  };
+
+  const markAllPresent = () => {
+    const nextAttendance = { ...attendance };
+    filteredStudents.forEach(s => {
+      nextAttendance[s.id] = 'present';
+    });
+    setAttendance(nextAttendance);
   };
 
   const saveRollCall = async () => {
@@ -83,6 +92,7 @@ export function AttendanceClient({ initialStudents, initialStaff }: {
                </select>
              </div>
              <div className="flex gap-2">
+               <Button onClick={markAllPresent} variant="secondary">Mark All Present</Button>
                <Button onClick={saveRollCall} disabled={saving}>{saving ? 'Saving...' : 'Save Roll-Call'}</Button>
              </div>
           </div>

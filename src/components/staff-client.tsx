@@ -31,21 +31,33 @@ interface StaffData {
 export function StaffClient() {
   const [data, setData] = useState<StaffData | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [isTeaching, setIsTeaching] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error', message: string } | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [newStaff, setNewStaff] = useState<Record<string, unknown>>({ full_name: '', role: 'Staff', phone: '', basic_salary: 0 });
   const subjects = ["Math", "English", "Science", "SST", "Physics", "Chemistry", "Biology", "Geography", "History", "Literature", "Kiswahili", "Luganda", "CRE/IRE", "Entrepreneurship", "ICT", "Agriculture", "Art & Design", "PE"];
   const nonTeachingRoles = ["Bursar", "Accountant", "School Nurse / Matron", "Librarian", "Cook / Catering", "Driver", "Security / Askari", "Cleaner / Grounds", "Secretary", "Warden"];
 
   const addStaff = async () => {
+    const phone = newStaff.phone as string;
+    const phoneRegex = /^(07\d{8}|\+256\d{9})$/;
+    if (!phoneRegex.test(phone.replace(/\s+/g, ''))) {
+      setPhoneError("Invalid phone. Use 07XXXXXXXX or +256XXXXXXXXX");
+      return;
+    }
+    setPhoneError(null);
+    setLoading(true);
     setFeedback(null);
     const formData = new FormData();
     formData.append("data", JSON.stringify({ ...newStaff, type: isTeaching ? 'teaching' : 'non-teaching' }));
     const res = (await upsertStaffMember(formData)) as { error?: string };
+    setLoading(false);
     if (res?.error) setFeedback({type: 'error', message: res.error});
     else {
       setFeedback({type: 'success', message: "Staff added/updated"});
       setIsAdding(false);
+      setNewStaff({ full_name: '', role: 'Staff', phone: '', basic_salary: 0 });
     }
   };
 
@@ -83,7 +95,10 @@ export function StaffClient() {
         <div className="bg-muted p-4 rounded-lg grid grid-cols-2 gap-4">
           <Input placeholder="Full Name" onChange={(e) => setNewStaff({...newStaff, full_name: e.target.value})} />
           <Input placeholder="Staff No." onChange={(e) => setNewStaff({...newStaff, staff_no: e.target.value})} />
-          <Input placeholder="Phone" onChange={(e) => setNewStaff({...newStaff, phone: e.target.value})} />
+          <div className="space-y-1">
+            <Input placeholder="Phone" maxLength={10} onChange={(e) => setNewStaff({...newStaff, phone: e.target.value})} />
+            {phoneError && <p className="text-red-500 text-xs">{phoneError}</p>}
+          </div>
           <Input placeholder="Salary" type="number" onChange={(e) => setNewStaff({...newStaff, salary: Number(e.target.value)})} />
           <div className="flex items-center gap-2">
             <Button variant={isTeaching ? "default" : "outline"} onClick={() => setIsTeaching(true)}>Teaching</Button>
@@ -102,7 +117,8 @@ export function StaffClient() {
                {nonTeachingRoles.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
           )}
-          <Button onClick={addStaff} className="col-span-2">Submit</Button>
+          {feedback && <p className={`col-span-2 text-center text-sm ${feedback.type === 'error' ? 'text-red-500' : 'text-green-500'}`}>{feedback.message}</p>}
+          <Button onClick={addStaff} className="col-span-2" disabled={loading}>{loading ? 'Saving...' : 'Submit'}</Button>
         </div>
       )}
 

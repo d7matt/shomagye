@@ -83,10 +83,21 @@ export async function toggleDutyAssignment(staffId: string, duty: string) {
 
 export async function saveStudentAttendanceBatch(attendance: Record<string, unknown>[]) {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Unauthorized" };
+  const { data: profile } = await supabase.from("profiles").select("school_id").eq("id", user.id).single();
+  if (!profile) return { error: "Unauthorized" };
+
   const processed = attendance.map((a) => {
     const record = a as Record<string, unknown>;
     const { date, ...rest } = record;
-    return { ...rest, attendance_date: date || rest.attendance_date };
+    return { 
+      student_id: rest.student_id,
+      status: rest.status,
+      attendance_date: date || rest.attendance_date,
+      school_id: profile.school_id,
+      recorded_by: user.id
+    };
   });
   const { error } = await supabase.from("student_attendance").upsert(processed, { ignoreDuplicates: true });
   if (error) return { error: error.message };
@@ -138,10 +149,20 @@ export async function clockStaffAttendance(staffId: string) {
 
 export async function issueGatePass(data: Record<string, unknown>) {
   const supabase = await createClient();
-  const { error } = await supabase.from("gate_pass").insert(data);
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: profile } = user ? await supabase.from("profiles").select("school_id").eq("id", user.id).single() : { data: null };
+
+  const payload = {
+    student_id: data.student_id,
+    reason: data.reason,
+    ...(profile?.school_id ? { school_id: profile.school_id } : {}),
+    ...(user?.id ? { issued_by: user.id } : {})
+  };
+
+  const { error } = await supabase.from("boarding_gate_passes").insert(payload);
   if (error) return { error: error.message };
   
-  await logAudit("issue_gate_pass", "new", data);
+  await logAudit("issue_gate_pass", "new", payload);
   revalidatePath("/attendance");
   return { success: true };
 }
