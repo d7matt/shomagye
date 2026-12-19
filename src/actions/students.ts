@@ -193,6 +193,9 @@ export async function billActiveStudents(feeStructureId: string) {
 
         if (!students) return { error: "No students found" };
 
+        const createdIds: string[] = [];
+        let skippedCount = 0;
+
         // For each student, check if they have an invoice for this term_label and fee_structure_id
         for (const student of students) {
             const { data: existingInvoice } = await supabase
@@ -203,8 +206,10 @@ export async function billActiveStudents(feeStructureId: string) {
                 .eq("term_label", feeStructure.term_label)
                 .single();
 
-            if (!existingInvoice) {
-                await supabase
+            if (existingInvoice) {
+                skippedCount++;
+            } else {
+                const { error: insertError } = await supabase
                     .from("fee_invoices")
                     .insert({
                         school_id: actor.school_id,
@@ -217,14 +222,36 @@ export async function billActiveStudents(feeStructureId: string) {
                         balance_ugx: feeStructure.amount_ugx,
                         status: "pending",
                     });
+
+                if (insertError) {
+                    revalidatePath("/students");
+                    revalidatePath("/fees");
+                    revalidatePath("/dashboard");
+                    return { error: insertError.message };
+                }
+                createdIds.push(student.id);
             }
+        }
+
+        const createdCount = createdIds.length;
+
+        // If zero invoices were newly created (all were skipped), return error
+        if (createdCount === 0) {
+            revalidatePath("/students");
+            revalidatePath("/fees");
+            revalidatePath("/dashboard");
+            return { error: "No new invoices created - all students already have invoices for this fee structure/term" };
         }
 
         revalidatePath("/students");
         revalidatePath("/fees");
-        return { success: true };
-    } catch {
-        return { error: "Failed to bill students" };
+        revalidatePath("/dashboard");
+        return { success: true, createdCount, skippedCount, invoices: createdIds };
+    } catch (e) {
+        revalidatePath("/students");
+        revalidatePath("/fees");
+        revalidatePath("/dashboard");
+        return { error: e instanceof Error ? e.message : "Failed to bill students" };
     }
 }
 

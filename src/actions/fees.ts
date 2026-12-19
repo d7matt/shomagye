@@ -183,3 +183,81 @@ export async function getFeeInvoices(params: { term?: string; status?: string })
     students: inv.student_id ? studentsMap.get(inv.student_id) || null : null,
   })) as unknown as FeeInvoiceRow[];
 }
+
+export async function billSelectedStudents(feeStructureId: string, studentIds: string[], discountUgx: number = 0) {
+    try {
+        const { supabase, actor } = await requireFinanceActor();
+        if (!actor) return { error: "Unauthorized" };
+
+        if (!studentIds || studentIds.length === 0) {
+            return { error: "No students selected for billing." };
+        }
+
+        const { data: feeStructure } = await supabase
+            .from("fee_structures")
+            .select("amount_ugx, term_label")
+            .eq("id", feeStructureId)
+            .single() as { data: { amount_ugx: number; term_label: string } | null };
+
+        if (!feeStructure) return { error: "Fee structure not found" };
+
+        const finalDiscount = Math.max(0, discountUgx || 0);
+        const balanceUgx = Math.max(0, feeStructure.amount_ugx - finalDiscount);
+
+        let createdCount = 0;
+        let skippedCount = 0;
+
+        for (const studentId of studentIds) {
+            const { data: existingInvoice } = await supabase
+                .from("fee_invoices")
+                .select("id")
+                .eq("student_id", studentId)
+                .eq("fee_structure_id", feeStructureId)
+                .eq("term_label", feeStructure.term_label)
+                .single();
+
+            if (existingInvoice) {
+                skippedCount++;
+            } else {
+                const { error: insertError } = await supabase
+                    .from("fee_invoices")
+                    .insert({
+                        school_id: actor.school_id,
+                        student_id: studentId,
+                        fee_structure_id: feeStructureId,
+                        term_label: feeStructure.term_label,
+                        amount_ugx: feeStructure.amount_ugx,
+                        discount_ugx: finalDiscount,
+                        amount_paid_ugx: 0,
+                        balance_ugx: balanceUgx,
+                        status: "pending",
+                    });
+
+                if (insertError) {
+                    revalidatePath("/fees");
+                    revalidatePath("/students");
+                    revalidatePath("/dashboard");
+                    return { error: insertError.message };
+                }
+                createdCount++;
+            }
+        }
+
+        if (createdCount === 0 && skippedCount > 0) {
+            revalidatePath("/fees");
+            revalidatePath("/students");
+            revalidatePath("/dashboard");
+            return { error: "No new invoices created - all selected students already have invoices for this fee structure/term." };
+        }
+
+        revalidatePath("/fees");
+        revalidatePath("/students");
+        revalidatePath("/dashboard");
+        return { success: true, createdCount, skippedCount };
+    } catch (e) {
+        revalidatePath("/fees");
+        revalidatePath("/students");
+        revalidatePath("/dashboard");
+        return { error: e instanceof Error ? e.message : "Failed to bill selected students" };
+    }
+}

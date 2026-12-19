@@ -21,9 +21,9 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
     <div className="w-full max-w-md mx-auto px-4">
       <div className="mb-8 text-center">
         <div className="inline-flex items-center justify-center rounded-xl bg-primary text-primary-foreground font-semibold text-lg px-3.5 py-1.5 shadow-sm mb-3">
-          Shomagye Ledger
+          Shomagye
         </div>
-        <p className="text-sm text-muted-foreground">Institutional Finance & Student Accounts</p>
+        <p className="text-sm text-muted-foreground">Thriving Schools. Connected Parents. Guided Learners.</p>
       </div>
 
       <Card className="border border-border/60 shadow-sm bg-card">

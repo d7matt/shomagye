@@ -14,9 +14,12 @@ export default async function DashboardLayout({
       <Suspense fallback={null}>
         <AuthGuard />
       </Suspense>
-      <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-sm px-6 py-3 flex items-center justify-between gap-4 overflow-x-hidden">
+      <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-sm px-6 py-3 flex items-center justify-between gap-4">
         <div className="flex items-center gap-6 min-w-0">
-          <div className="font-semibold text-xl tracking-tight shrink-0">Shomagye</div>
+          <div className="flex flex-col leading-tight shrink-0">
+            <span className="font-semibold text-xl tracking-tight">Shomagye</span>
+            <span className="text-xs text-muted-foreground">Thriving Schools. Connected Parents. Guided Learners.</span>
+          </div>
           <DashboardNav />
         </div>
         <form action={signOut} className="shrink-0">
