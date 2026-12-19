@@ -349,11 +349,14 @@ export async function getStudents() {
       .eq("school_id", actor.school_id)
       .eq("is_active", true);
 
-    if (error) return [];
+    if (error) {
+      console.error("Error fetching students:", error);
+      return [];
+    }
     return (data || []).map((s: Record<string, unknown>) => ({
       id: String(s.id),
-      full_name: String(s.full_name),
-      admission_number: String(s.admission_number || s.admission_no || ""),
+      full_name: String(s.full_name || "Unknown"),
+      admission_number: String(s.admission_number || s.admission_no || "N/A"),
       is_active: Boolean(s.is_active)
     }));
   } catch {
