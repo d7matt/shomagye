@@ -41,9 +41,11 @@ export async function createStudent(data: z.infer<typeof StudentSchema>) {
         ...validated,
         school_id: actor.school_id,
         admission_number,
+        gender: validated.gender || "male",
+        residency: validated.residency,
         is_active: true,
       })
-      .select("id")
+      .select()
       .single();
 
     if (studentError) return { error: studentError.message };
@@ -74,7 +76,7 @@ export async function createStudent(data: z.infer<typeof StudentSchema>) {
     }
 
     revalidatePath("/students");
-    return { success: true };
+    return { success: true, student };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Failed to create student" };
   }

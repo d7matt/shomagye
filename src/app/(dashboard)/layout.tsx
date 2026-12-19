@@ -14,12 +14,12 @@ export default async function DashboardLayout({
       <Suspense fallback={null}>
         <AuthGuard />
       </Suspense>
-      <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-sm px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-6">
-          <div className="font-semibold text-xl tracking-tight">Shomagye</div>
+      <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-sm px-6 py-3 flex items-center justify-between gap-4 overflow-x-hidden">
+        <div className="flex items-center gap-6 min-w-0">
+          <div className="font-semibold text-xl tracking-tight shrink-0">Shomagye</div>
           <DashboardNav />
         </div>
-        <form action={signOut}>
+        <form action={signOut} className="shrink-0">
           <Button type="submit" variant="ghost" size="sm">Sign Out</Button>
         </form>
       </header>
