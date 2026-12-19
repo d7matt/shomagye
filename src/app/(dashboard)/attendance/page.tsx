@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 async function AttendanceContent() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: profile } = await supabase.from("profiles").select("school_id").eq("id", user?.id || "").single() as { data: { school_id?: string | null } | null };
+  const { data: profile } = await supabase.from("profiles").select("school_id, role").eq("id", user?.id || "").single() as { data: { school_id?: string | null; role?: string | null } | null };
   
   const students = profile?.school_id ? (await supabase
     .from("students")
@@ -26,7 +26,7 @@ async function AttendanceContent() {
     .order("created_at", { ascending: false })
     .limit(50)).data || [] : [];
 
-  return <AttendanceClient initialStudents={students || []} initialStaff={staff || []} initialGatePasses={gatePasses} />;
+  return <AttendanceClient initialStudents={students || []} initialStaff={staff || []} initialGatePasses={gatePasses} currentUserRole={profile?.role || null} />;
 }
 
 export default function AttendancePage() {

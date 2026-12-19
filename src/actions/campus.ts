@@ -36,8 +36,9 @@ export async function upsertStaffMember(formData: FormData) {
 
   const staffId = formData.get("id") as string;
   const data = JSON.parse(formData.get("data") as string);
+  delete data.type;
 
-  if (role === 'DOS') {
+  if (role === 'dos') {
     // Limited to non-salary/assignment fields
     delete data.salary;
     delete data.assignment;
@@ -85,8 +86,24 @@ export async function saveStudentAttendanceBatch(attendance: Record<string, unkn
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Unauthorized" };
-  const { data: profile } = await supabase.from("profiles").select("school_id").eq("id", user.id).single();
+  const { data: profile } = await supabase.from("profiles").select("school_id, role").eq("id", user.id).single();
   if (!profile) return { error: "Unauthorized" };
+
+  const role = (profile && typeof profile.role === 'string' ? profile.role : "").toLowerCase();
+  const todayEAT = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Kampala',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+
+  for (const a of attendance) {
+    const record = a as Record<string, unknown>;
+    const recordDate = (record.date || record.attendance_date) as string;
+    if (recordDate && recordDate < todayEAT && role !== 'director') {
+      return { error: "Only the Director can modify prior-date attendance." };
+    }
+  }
 
   const processed = attendance.map((a) => {
     const record = a as Record<string, unknown>;
@@ -155,8 +172,7 @@ export async function issueGatePass(data: Record<string, unknown>) {
   const payload = {
     student_id: data.student_id,
     reason: data.reason,
-    ...(profile?.school_id ? { school_id: profile.school_id } : {}),
-    ...(user?.id ? { issued_by: user.id } : {})
+    ...(profile?.school_id ? { school_id: profile.school_id } : {})
   };
 
   const { error } = await supabase.from("boarding_gate_passes").insert(payload);

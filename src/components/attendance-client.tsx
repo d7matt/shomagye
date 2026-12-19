@@ -7,19 +7,29 @@ import { Card } from "@/components/ui/card";
 import { saveStudentAttendanceBatch, issueGatePass, clockStaffAttendance } from "@/actions/campus";
 // import { format } from "date-fns-tz";
 
-export function AttendanceClient({ initialStudents, initialStaff, initialGatePasses = [] }: { 
+export function AttendanceClient({ initialStudents, initialStaff, initialGatePasses = [], currentUserRole = null }: { 
     initialStudents: Array<{ id: string; full_name?: string; admission_number?: string; class_name?: string | null; [key: string]: unknown }>;
     initialStaff: Array<{ id: string; full_name?: string; [key: string]: unknown }>;
     initialGatePasses?: Array<Record<string, unknown>>;
+    currentUserRole?: string | null;
 }) {
   const [tab, setTab] = useState<"roll-call" | "staff" | "gate-pass">("roll-call");
   const [selectedClass, setSelectedClass] = useState<string>("all");
-  const today = new Date().toISOString().split('T')[0];
-  const [attendanceDate, setAttendanceDate] = useState<string>(today);
+  const todayEAT = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Kampala',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  const [attendanceDate, setAttendanceDate] = useState<string>(todayEAT);
   const [statusFilter, setStatusFilter] = useState<"all" | "present" | "absent" | "late">("all");
   const [attendance, setAttendance] = useState<Record<string, 'present' | 'absent' | 'late'>>({});
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error', message: string } | null>(null);
+
+  const isPriorDate = attendanceDate < todayEAT;
+  const isDirector = (currentUserRole || "").toLowerCase() === 'director';
+  const isLocked = isPriorDate && !isDirector;
   
   const [gatePassStudent, setGatePassStudent] = useState("");
   const [gatePassReason, setGatePassReason] = useState("");
@@ -46,6 +56,10 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
   };
 
   const saveRollCall = async () => {
+    if (isLocked) {
+      setFeedback({ type: 'error', message: "Only the Director can modify prior-date attendance." });
+      return;
+    }
     setSaving(true);
     setFeedback(null);
     const payload = Object.entries(attendance).map(([student_id, status]) => ({
@@ -78,8 +92,13 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
       {tab === "roll-call" && (
         <div className="space-y-4">
           <div className="flex justify-between items-center bg-muted/30 p-4 rounded-lg border">
-             <div className="flex gap-2">
+             <div className="flex gap-2 items-center">
                <input type="date" value={attendanceDate} onChange={(e) => setAttendanceDate(e.target.value)} className="border rounded p-2 text-sm" />
+               {isPriorDate && (
+                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${isDirector ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-red-100 text-red-800 border border-red-200'}`}>
+                   {isDirector ? '⚠️ Prior Date (Director Override)' : '🔒 Locked (Director Only)'}
+                 </span>
+               )}
                <select className="border rounded p-2 text-sm" value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)}>
                  <option value="all">All Classes</option>
                  {classes.map(c => <option key={c} value={c}>{c}</option>)}
@@ -92,8 +111,8 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
                </select>
              </div>
              <div className="flex gap-2">
-               <Button onClick={markAllPresent} variant="secondary">Mark All Present</Button>
-               <Button onClick={saveRollCall} disabled={saving}>{saving ? 'Saving...' : 'Save Roll-Call'}</Button>
+               <Button onClick={markAllPresent} variant="secondary" disabled={isLocked}>Mark All Present</Button>
+               <Button onClick={saveRollCall} disabled={saving || isLocked}>{saving ? 'Saving...' : 'Save Roll-Call'}</Button>
              </div>
           </div>
           <Table>

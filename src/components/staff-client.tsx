@@ -50,7 +50,14 @@ export function StaffClient() {
     setLoading(true);
     setFeedback(null);
     const formData = new FormData();
-    formData.append("data", JSON.stringify({ ...newStaff, type: isTeaching ? 'teaching' : 'non-teaching' }));
+    const staffPayload = {
+      ...newStaff,
+      role: isTeaching ? (newStaff.role || 'Teacher') : (newStaff.role || 'Staff'),
+      department: isTeaching ? newStaff.department : null,
+      class_level: isTeaching ? newStaff.class_level : null,
+      status: 'active'
+    };
+    formData.append("data", JSON.stringify(staffPayload));
     const res = (await upsertStaffMember(formData)) as { error?: string };
     setLoading(false);
     if (res?.error) setFeedback({type: 'error', message: res.error});
