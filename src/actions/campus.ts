@@ -163,6 +163,8 @@ export async function amendStudentAttendance(attendanceId: string, data: Record<
 export async function clockStaffAttendance(staffId: string, status: string = 'present') {
   const now = new Date();
   const isLate = isAfterCutoff(now);
+  const effectiveStatus = isLate && status === 'present' ? 'late' : status;
+  const notes = isLate ? 'Arrived after 07:30 EAT' : null;
   const todayEAT = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Africa/Kampala',
     year: 'numeric',
@@ -190,18 +192,18 @@ export async function clockStaffAttendance(staffId: string, status: string = 'pr
       // Clock out
       const { error } = await supabase
         .from("staff_attendance")
-        .update({ clock_out_time: currentTime, status })
+        .update({ clock_out_time: currentTime, status: effectiveStatus, ...(notes ? { notes } : {}) })
         .eq("id", record.id);
       if (error) return { error: error.message };
-      await logAudit("clock_out", staffId, { status });
+      await logAudit("clock_out", staffId, { status: effectiveStatus });
     } else {
       // Already clocked out, update or re-clock in
       const { error } = await supabase
         .from("staff_attendance")
-        .update({ clock_in_time: currentTime, clock_out_time: null, status, late: isLate })
+        .update({ clock_in_time: currentTime, clock_out_time: null, status: effectiveStatus, ...(notes ? { notes } : {}) })
         .eq("id", record.id);
       if (error) return { error: error.message };
-      await logAudit("clock_in_update", staffId, { status, isLate });
+      await logAudit("clock_in_update", staffId, { status: effectiveStatus, isLate });
     }
   } else {
     const { error } = await supabase.from("staff_attendance").insert({
@@ -209,12 +211,12 @@ export async function clockStaffAttendance(staffId: string, status: string = 'pr
       staff_id: staffId,
       attendance_date: todayEAT,
       clock_in_time: currentTime,
-      late: isLate,
-      status,
+      status: effectiveStatus,
+      ...(notes ? { notes } : {}),
       recorded_by: user?.id
     });
     if (error) return { error: error.message };
-    await logAudit("clock_in", staffId, { isLate, status });
+    await logAudit("clock_in", staffId, { isLate, status: effectiveStatus });
   }
 
   revalidatePath("/attendance");

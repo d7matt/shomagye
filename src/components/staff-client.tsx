@@ -60,6 +60,9 @@ export function StaffClient() {
     setLoading(true);
     setFeedback(null);
     const formData = new FormData();
+    if (editingStaff?.id) {
+      formData.append("id", editingStaff.id);
+    }
     const salary = (newStaff.salary as number || 0);
     const staffPayload = {
       ...newStaff,
@@ -67,7 +70,7 @@ export function StaffClient() {
       role: isTeaching ? 'teacher' : (newStaff.role || 'staff'),
       department: isTeaching ? newStaff.department : null,
       class_level: isTeaching ? newStaff.class_level : null,
-      status: 'active'
+      status: newStaff.status || 'active'
     };
     if ('salary' in staffPayload) delete staffPayload.salary;
     formData.append("data", JSON.stringify(staffPayload));
@@ -77,6 +80,7 @@ export function StaffClient() {
     else {
       setFeedback({type: 'success', message: "Staff added/updated"});
       setIsAdding(false);
+      setEditingStaff(null);
       setNewStaff({ full_name: '', role: 'Staff', phone: '', basic_salary: 0 });
       router.refresh();
       // Immediately re-fetch staff & duties to update local state instantly
@@ -120,18 +124,28 @@ export function StaffClient() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold">Staff Members</h2>
-        {canManage && <Button size="sm" onClick={() => setIsAdding(!isAdding)}>{isAdding ? 'Cancel' : '+ Add Staff'}</Button>}
+        {canManage && <Button size="sm" onClick={() => {
+          if (isAdding) {
+            setIsAdding(false);
+            setEditingStaff(null);
+          } else {
+            setEditingStaff(null);
+            setNewStaff({ full_name: '', role: 'Staff', phone: '', basic_salary: 0 });
+            setIsTeaching(true);
+            setIsAdding(true);
+          }
+        }}>{isAdding ? 'Cancel' : '+ Add Staff'}</Button>}
       </div>
 
       {isAdding && (
         <div className="bg-muted p-4 rounded-lg grid grid-cols-2 gap-4">
-          <Input placeholder="Full Name" onChange={(e) => setNewStaff({...newStaff, full_name: e.target.value})} />
-          <Input placeholder="Staff No." onChange={(e) => setNewStaff({...newStaff, staff_no: e.target.value})} />
+          <Input placeholder="Full Name" value={(newStaff.full_name as string) || ''} onChange={(e) => setNewStaff({...newStaff, full_name: e.target.value})} />
+          <Input placeholder="Staff No." value={(newStaff.staff_no as string) || ''} onChange={(e) => setNewStaff({...newStaff, staff_no: e.target.value})} />
           <div className="space-y-1">
-            <Input placeholder="Phone" maxLength={10} onChange={(e) => setNewStaff({...newStaff, phone: e.target.value})} />
+            <Input placeholder="Phone" maxLength={10} value={(newStaff.phone as string) || ''} onChange={(e) => setNewStaff({...newStaff, phone: e.target.value})} />
             {phoneError && <p className="text-red-500 text-xs">{phoneError}</p>}
           </div>
-          <Input placeholder="Salary (e.g. 200,000)" type="text" onChange={(e) => {
+          <Input placeholder="Salary (e.g. 200,000)" type="text" defaultValue={newStaff.basic_salary ? Number(newStaff.basic_salary).toLocaleString() : ''} onChange={(e) => {
               const val = e.target.value.replace(/,/g, '');
               const num = parseInt(val, 10) || 0;
               setNewStaff({...newStaff, salary: num});
@@ -143,19 +157,19 @@ export function StaffClient() {
           </div>
           {isTeaching ? (
              <>
-               <select className="border p-2 rounded" onChange={(e) => setNewStaff({...newStaff, department: e.target.value})}>
+               <select className="border p-2 rounded" value={(newStaff.department as string) || ''} onChange={(e) => setNewStaff({...newStaff, department: e.target.value})}>
                   <option value="">Select Subject...</option>
                   {subjects.map(s => <option key={s} value={s}>{s}</option>)}
                </select>
-               <Input placeholder="Class Level (e.g. S.1)" onChange={(e) => setNewStaff({...newStaff, class_level: e.target.value})} />
+               <Input placeholder="Class Level (e.g. S.1)" value={(newStaff.class_level as string) || ''} onChange={(e) => setNewStaff({...newStaff, class_level: e.target.value})} />
              </>
           ) : (
-            <select className="border p-2 rounded" onChange={(e) => setNewStaff({...newStaff, role: e.target.value})}>
+            <select className="border p-2 rounded" value={(newStaff.role as string) || ''} onChange={(e) => setNewStaff({...newStaff, role: e.target.value})}>
                {nonTeachingRoles.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
           )}
           {feedback && <p className={`col-span-2 text-center text-sm ${feedback.type === 'error' ? 'text-red-500' : 'text-green-500'}`}>{feedback.message}</p>}
-          <Button onClick={addStaff} className="col-span-2" disabled={loading}>{loading ? 'Saving...' : 'Submit'}</Button>
+          <Button onClick={addStaff} className="col-span-2" disabled={loading}>{loading ? 'Saving...' : (editingStaff ? 'Update Staff' : 'Submit')}</Button>
         </div>
       )}
 
@@ -218,8 +232,9 @@ export function StaffClient() {
                 </TableCell>
                 <TableCell><Button variant="ghost" size="sm" onClick={() => {
                     setEditingStaff(s);
-                    setIsAdding(true);
+                    setIsTeaching(s.role !== 'teacher' && nonTeachingRoles.includes(s.role || '') ? false : true);
                     setNewStaff({...s, salary: s.basic_salary});
+                    setIsAdding(true);
                 }}>Edit</Button></TableCell>
               </TableRow>
             ))
