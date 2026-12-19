@@ -46,17 +46,24 @@ export function StaffClient() {
       setPhoneError("Invalid phone. Use 07XXXXXXXX or +256XXXXXXXXX");
       return;
     }
+    if (isTeaching && !newStaff.department) {
+      setFeedback({type: 'error', message: "Subject (department) is required for teachers."});
+      return;
+    }
     setPhoneError(null);
     setLoading(true);
     setFeedback(null);
     const formData = new FormData();
+    const salary = (newStaff.salary as number || 0);
     const staffPayload = {
       ...newStaff,
+      basic_salary: salary,
       role: isTeaching ? (newStaff.role || 'Teacher') : (newStaff.role || 'Staff'),
       department: isTeaching ? newStaff.department : null,
       class_level: isTeaching ? newStaff.class_level : null,
       status: 'active'
     };
+    if ('salary' in staffPayload) delete staffPayload.salary;
     formData.append("data", JSON.stringify(staffPayload));
     const res = (await upsertStaffMember(formData)) as { error?: string };
     setLoading(false);
@@ -106,7 +113,12 @@ export function StaffClient() {
             <Input placeholder="Phone" maxLength={10} onChange={(e) => setNewStaff({...newStaff, phone: e.target.value})} />
             {phoneError && <p className="text-red-500 text-xs">{phoneError}</p>}
           </div>
-          <Input placeholder="Salary" type="number" onChange={(e) => setNewStaff({...newStaff, salary: Number(e.target.value)})} />
+          <Input placeholder="Salary (e.g. 200,000)" type="text" onChange={(e) => {
+              const val = e.target.value.replace(/,/g, '');
+              const num = parseInt(val, 10) || 0;
+              setNewStaff({...newStaff, salary: num});
+              e.target.value = num.toLocaleString();
+          }} />
           <div className="flex items-center gap-2">
             <Button variant={isTeaching ? "default" : "outline"} onClick={() => setIsTeaching(true)}>Teaching</Button>
             <Button variant={!isTeaching ? "default" : "outline"} onClick={() => setIsTeaching(false)}>Non-Teaching</Button>

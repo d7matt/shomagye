@@ -100,6 +100,9 @@ export async function saveStudentAttendanceBatch(attendance: Record<string, unkn
   for (const a of attendance) {
     const record = a as Record<string, unknown>;
     const recordDate = (record.date || record.attendance_date) as string;
+    if (recordDate && recordDate > todayEAT) {
+      return { error: "Cannot record attendance for a future date." };
+    }
     if (recordDate && recordDate < todayEAT && role !== 'director') {
       return { error: "Only the Director can modify prior-date attendance." };
     }

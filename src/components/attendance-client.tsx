@@ -31,10 +31,28 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
   const isDirector = (currentUserRole || "").toLowerCase() === 'director';
   const isLocked = isPriorDate && !isDirector;
   
+  const [searchTerm, setSearchTerm] = useState("");
   const [gatePassStudent, setGatePassStudent] = useState("");
   const [gatePassReason, setGatePassReason] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
+  const [pickedByName, setPickedByName] = useState("");
+  const [pickedByPhone, setPickedByPhone] = useState("");
+  const [pickedByNIN, setPickedByNIN] = useState("");
+  const [expectedReturn, setExpectedReturn] = useState("");
+  const [staffStatus, setStaffStatus] = useState<Record<string, {clocked: boolean, time: string}>>({});
+  const [staffLoading, setStaffLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const clockStaff = async (id: string) => {
+    setStaffLoading(true);
+    setErrorMessage(null);
+    const res = await clockStaffAttendance(id) as { error?: string };
+    if (res?.error) setErrorMessage(res.error);
+    else {
+        const now = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kampala' });
+        setStaffStatus(prev => ({...prev, [id]: {clocked: true, time: now}}));
+    }
+    setStaffLoading(false);
+  };
   const filteredSearch = useMemo(() => {
      return initialStudents.filter(s => 
         (s.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -93,7 +111,7 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
         <div className="space-y-4">
           <div className="flex justify-between items-center bg-muted/30 p-4 rounded-lg border">
              <div className="flex gap-2 items-center">
-               <input type="date" value={attendanceDate} onChange={(e) => setAttendanceDate(e.target.value)} className="border rounded p-2 text-sm" />
+               <input type="date" value={attendanceDate} max={todayEAT} onChange={(e) => setAttendanceDate(e.target.value)} className="border rounded p-2 text-sm" />
                {isPriorDate && (
                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${isDirector ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-red-100 text-red-800 border border-red-200'}`}>
                    {isDirector ? '⚠️ Prior Date (Director Override)' : '🔒 Locked (Director Only)'}
@@ -142,19 +160,23 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
       )}
 
       {tab === "staff" && (
-        <Table>
-          <TableHeader>
-            <TableRow><TableHead>Staff</TableHead><TableHead>Actions</TableHead></TableRow>
-          </TableHeader>
-          <TableBody>
-            {initialStaff.map(s => (
-                <TableRow key={s.id}>
-                    <TableCell>{s.full_name}</TableCell>
-                    <TableCell><Button onClick={async () => { await clockStaffAttendance(s.id); }}>Clock In / Out</Button></TableCell>
-                </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <div className="space-y-4">
+          {errorMessage && <div className="p-4 bg-red-100 text-red-800 rounded">{errorMessage}</div>}
+          <Table>
+            <TableHeader>
+              <TableRow><TableHead>Staff</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow>
+            </TableHeader>
+            <TableBody>
+              {initialStaff.map(s => (
+                  <TableRow key={s.id}>
+                      <TableCell>{s.full_name}</TableCell>
+                      <TableCell>{staffStatus[s.id] ? `Clocked In at ${staffStatus[s.id].time}` : 'Not Clocked'}</TableCell>
+                      <TableCell><Button onClick={() => clockStaff(s.id)} disabled={staffLoading}>{staffStatus[s.id] ? 'Clock Out' : 'Clock In'}</Button></TableCell>
+                  </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
 
       {tab === "gate-pass" && (
@@ -181,13 +203,29 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
                 <option value="Fees">Fees</option>
                 <option value="Half-Term">Half-Term</option>
               </select>
+              <input type="text" placeholder="Picked By (Parent/Guardian Name)*" className="border p-2 rounded text-sm" value={pickedByName} onChange={(e) => setPickedByName(e.target.value)} />
+              <input type="text" placeholder="Phone" className="border p-2 rounded text-sm" value={pickedByPhone} onChange={(e) => setPickedByPhone(e.target.value)} />
+              <input type="text" placeholder="NIN" className="border p-2 rounded text-sm" value={pickedByNIN} onChange={(e) => setPickedByNIN(e.target.value)} />
+              <input type="date" placeholder="Expected Return" className="border p-2 rounded text-sm" value={expectedReturn} onChange={(e) => setExpectedReturn(e.target.value)} />
               <Button className="col-span-2" onClick={async () => {
-                const res = await issueGatePass({ student_id: gatePassStudent, reason: gatePassReason }) as { error?: string };
+                if (!pickedByName) { setFeedback({type: 'error', message: "Parent/Guardian name is required"}); return; }
+                const res = await issueGatePass({ 
+                    student_id: gatePassStudent, 
+                    reason: gatePassReason, 
+                    picked_by_name: pickedByName,
+                    picked_by_phone: pickedByPhone,
+                    picked_by_nin: pickedByNIN,
+                    expected_return: expectedReturn
+                }) as { error?: string };
                 if (res?.error) setFeedback({type: 'error', message: res.error});
                 else {
                   setFeedback({type: 'success', message: "Gate pass issued"});
                   setGatePassReason("");
                   setGatePassStudent("");
+                  setPickedByName("");
+                  setPickedByPhone("");
+                  setPickedByNIN("");
+                  setExpectedReturn("");
                 }
               }}>Issue Gate Pass</Button>
             </div>
