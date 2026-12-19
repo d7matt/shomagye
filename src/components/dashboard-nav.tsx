@@ -9,6 +9,8 @@ export function DashboardNav() {
   const links = [
     { href: "/dashboard", label: "Dashboard" },
     { href: "/students", label: "Students" },
+    { href: "/attendance", label: "Attendance" },
+    { href: "/staff", label: "Staff" },
     { href: "/bursar/payments", label: "Bursar" },
     { href: "/fees", label: "Fees" },
   ];

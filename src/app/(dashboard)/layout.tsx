@@ -15,7 +15,7 @@ export default async function DashboardLayout({
         <AuthGuard />
       </Suspense>
       <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-sm px-6 py-3 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-6 min-w-0">
+        <div className="flex items-center gap-6 min-w-0 overflow-x-auto whitespace-nowrap">
           <div className="flex flex-col leading-tight shrink-0">
             <span className="font-semibold text-xl tracking-tight">Shomagye</span>
             <span className="text-xs text-muted-foreground">Thriving Schools. Connected Parents. Guided Learners.</span>

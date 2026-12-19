@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { connection } from "next/server";
 import { formatUGX } from "@/lib/formatters";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CampusPulseSection } from "@/components/campus-pulse-section";
 
 async function DashboardOverview() {
   await connection();
@@ -76,6 +77,7 @@ export default function DashboardPage() {
       <Suspense fallback={<DashboardSkeleton />}>
         <DashboardOverview />
       </Suspense>
+      <CampusPulseSection />
     </div>
   );
 }

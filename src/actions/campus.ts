@@ -1,0 +1,152 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+import { isAfterCutoff } from "@/lib/campus-time";
+import { revalidatePath } from "next/cache";
+
+async function getRole(): Promise<string | null> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+  return (profile?.role as string) || null;
+}
+
+async function logAudit(action: string, entity_id: string, details: Record<string, unknown>) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  await supabase.from("audit_logs").insert({
+    action,
+    entity_id,
+    details,
+    user_id: user?.id,
+    created_at: new Date().toISOString(),
+  });
+}
+
+export async function upsertStaffMember(formData: FormData) {
+  const role = await getRole();
+  if (!role || !['Director', 'Headteacher', 'DOS'].includes(role)) {
+    return { error: "Unauthorized" };
+  }
+
+  const staffId = formData.get("id") as string;
+  const data = JSON.parse(formData.get("data") as string);
+
+  if (role === 'DOS') {
+    // Limited to non-salary/assignment fields
+    delete data.salary;
+    delete data.assignment;
+  }
+
+  const supabase = await createClient();
+  // Using staff_members for write operations
+  const { error } = await supabase.from("staff_members").upsert({ id: staffId, ...data });
+
+  if (error) return { error: error.message };
+
+  await logAudit("upsert_staff", staffId, data);
+  revalidatePath("/staff");
+  return { success: true };
+}
+
+export async function toggleDutyAssignment(staffId: string, duty: string) {
+  const role = await getRole();
+  if (!role || !['Director', 'Headteacher'].includes(role)) {
+    return { error: "Unauthorized" };
+  }
+
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("staff_duties")
+    .select("*")
+    .eq("staff_id", staffId)
+    .eq("duty", duty)
+    .single();
+
+  if (data) {
+    const dutyRecord = data as { id: string };
+    await supabase.from("staff_duties").delete().eq("id", dutyRecord.id);
+    await logAudit("revoke_duty", staffId, { duty });
+  } else {
+    await supabase.from("staff_duties").insert({ staff_id: staffId, duty });
+    await logAudit("grant_duty", staffId, { duty });
+  }
+
+  revalidatePath("/staff");
+  return { success: true };
+}
+
+export async function saveStudentAttendanceBatch(attendance: Record<string, unknown>[]) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("student_attendance").upsert(attendance, { ignoreDuplicates: true });
+  if (error) return { error: error.message };
+  
+  await logAudit("batch_attendance", "bulk", { count: attendance.length });
+  revalidatePath("/attendance");
+  return { success: true };
+}
+
+export async function amendStudentAttendance(attendanceId: string, data: Record<string, unknown>, reason: string) {
+  const role = await getRole();
+  if (role !== 'Director') return { error: "Unauthorized" };
+  if (!reason || reason.length < 5) return { error: "A valid reason is required for amendments" };
+
+  const supabase = await createClient();
+  // Using RPC for controlled amendment
+  const { error } = await supabase.rpc("amend_student_attendance", {
+    p_attendance_id: attendanceId,
+    p_status: data.status ?? null,
+    p_remarks: data.remarks ?? null,
+    p_reason: reason.trim()
+  });
+  
+  if (error) return { error: error.message };
+
+  await logAudit("amend_attendance", attendanceId, { data, reason });
+  revalidatePath("/attendance");
+  return { success: true };
+}
+
+export async function clockStaffAttendance(staffId: string) {
+  const now = new Date();
+  const isLate = isAfterCutoff(now);
+  
+  const supabase = await createClient();
+  const { error } = await supabase.from("staff_attendance").insert({
+    staff_id: staffId,
+    clock_in: now.toISOString(),
+    late: isLate,
+    status: 'present'
+  });
+  
+  if (error) return { error: error.message };
+  
+  await logAudit("clock_in", staffId, { isLate });
+  revalidatePath("/attendance");
+  return { success: true };
+}
+
+export async function issueGatePass(data: Record<string, unknown>) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("gate_pass").insert(data);
+  if (error) return { error: error.message };
+  
+  await logAudit("issue_gate_pass", "new", data);
+  revalidatePath("/attendance");
+  return { success: true };
+}
+
+export async function markGatePassReturned(gatePassId: string, returnedByName: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("gate_pass").update({ returned_at: new Date().toISOString(), returned_by_name: returnedByName }).eq("id", gatePassId);
+  if (error) return { error: error.message };
+  
+  await logAudit("return_gate_pass", gatePassId, { returned_by_name: returnedByName });
+  revalidatePath("/attendance");
+  return { success: true };
+}
