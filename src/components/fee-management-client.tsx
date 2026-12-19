@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { billActiveStudents } from "@/actions/students";
 import { createFeeStructure, toggleFeeStructure, FeeStructure } from "@/actions/fees";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -29,6 +30,7 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loadingIds, setLoadingIds] = useState<Record<string, boolean>>({});
+  const [billingIds, setBillingIds] = useState<Record<string, boolean>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string | null>>({});
   const [search, setSearch] = useState("");
 
@@ -52,7 +54,6 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
     setLoadingIds(prev => ({ ...prev, [id]: true }));
     setRowErrors(prev => ({ ...prev, [id]: null }));
 
-    // Optimistic Update
     const originalStructures = [...structures];
     setStructures(prev => prev.map(fs => fs.id === id ? { ...fs, is_active: !is_active } : fs));
 
@@ -60,15 +61,31 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
       const result = await toggleFeeStructure(id, !is_active);
       if (result.error) {
         setRowErrors(prev => ({ ...prev, [id]: result.error || "Failed to toggle status" }));
-        setStructures(originalStructures); // Revert
+        setStructures(originalStructures);
       } else {
-        router.refresh(); // Sync KPI strip
+        router.refresh();
       }
     } catch {
       setRowErrors(prev => ({ ...prev, [id]: "An unexpected error occurred" }));
-      setStructures(originalStructures); // Revert
+      setStructures(originalStructures);
     } finally {
       setLoadingIds(prev => ({ ...prev, [id]: false }));
+    }
+  };
+
+  const handleBill = async (id: string) => {
+    setBillingIds(prev => ({ ...prev, [id]: true }));
+    try {
+        const result = await billActiveStudents(id);
+        if (result.error) {
+            setRowErrors(prev => ({ ...prev, [id]: result.error || "Failed to bill" }));
+        } else {
+            alert("Students billed successfully");
+        }
+    } catch {
+        setRowErrors(prev => ({ ...prev, [id]: "An unexpected error occurred" }));
+    } finally {
+        setBillingIds(prev => ({ ...prev, [id]: false }));
     }
   };
 
@@ -165,13 +182,23 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
                     </TableCell>
                     <TableCell>
                         <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={loadingIds[fs.id]}
-                        onClick={() => handleToggle(fs.id, fs.is_active)}
+                            variant="outline"
+                            size="sm"
+                            disabled={loadingIds[fs.id]}
+                            onClick={() => handleToggle(fs.id, fs.is_active)}
                         >
-                        {loadingIds[fs.id] ? "Updating..." : fs.is_active ? "Deactivate" : "Activate"}
+                            {loadingIds[fs.id] ? "Updating..." : fs.is_active ? "Deactivate" : "Activate"}
                         </Button>
+                        {fs.is_active && (
+                            <Button
+                                variant="default"
+                                size="sm"
+                                disabled={billingIds[fs.id]}
+                                onClick={() => handleBill(fs.id)}
+                            >
+                                {billingIds[fs.id] ? "Billing..." : "Bill All"}
+                            </Button>
+                        )}
                         {rowErrors[fs.id] && <p className="text-xs text-destructive mt-1">{rowErrors[fs.id]}</p>}
                     </TableCell>
                     </TableRow>

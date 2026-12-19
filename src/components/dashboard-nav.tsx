@@ -8,12 +8,13 @@ export function DashboardNav() {
   const pathname = usePathname();
   const links = [
     { href: "/dashboard", label: "Dashboard" },
+    { href: "/students", label: "Students" },
     { href: "/bursar/payments", label: "Bursar" },
     { href: "/fees", label: "Fees" },
   ];
 
   return (
-    <nav className="flex items-center gap-1">
+    <nav className="flex items-center gap-1 overflow-x-auto pb-2 -mb-2">
       {links.map((link) => {
         const isActive = pathname.startsWith(link.href);
         return (
