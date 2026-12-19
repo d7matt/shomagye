@@ -187,6 +187,9 @@ export async function issueGatePass(data: Record<string, unknown>) {
   const payload = {
     student_id: data.student_id,
     reason: data.reason,
+    picked_by_name: (data.picked_by_name as string)?.trim() || '',
+    picked_by_phone: data.picked_by_phone as string | undefined,
+    expected_return: data.expected_return as string | undefined,
     ...(profile?.school_id ? { school_id: profile.school_id } : {})
   };
 

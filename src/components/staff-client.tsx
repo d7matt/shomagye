@@ -58,7 +58,7 @@ export function StaffClient() {
     const staffPayload = {
       ...newStaff,
       basic_salary: salary,
-      role: isTeaching ? (newStaff.role || 'Teacher') : (newStaff.role || 'Staff'),
+      role: isTeaching ? 'teacher' : (newStaff.role || 'staff'),
       department: isTeaching ? newStaff.department : null,
       class_level: isTeaching ? newStaff.class_level : null,
       status: 'active'
