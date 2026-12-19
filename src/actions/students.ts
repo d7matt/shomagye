@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireFinanceActor } from "./fees";
 
+const ugandanPhoneRegex = /^07\d{8}$/;
+
 const StudentSchema = z.object({
   full_name: z.string().min(1),
   admission_number: z.string().optional(),
@@ -12,7 +14,11 @@ const StudentSchema = z.object({
   gender: z.enum(["male", "female"]).default("male"),
   residency: z.enum(["day", "boarding"]),
   guardian_name: z.string().min(1),
-  guardian_phone: z.string().min(1),
+  guardian_phone: z.string()
+    .transform(val => val.replace(/[\s\-\(\)\+]/g, "").trim())
+    .refine(val => ugandanPhoneRegex.test(val), {
+      message: "Guardian phone must be a valid Ugandan phone number starting with 07 followed by 8 digits (e.g. 0770000000)"
+    }),
   fee_structure_id: z.string().optional(),
   discount_ugx: z.coerce.number().int().default(0),
 });
@@ -35,10 +41,12 @@ export async function createStudent(data: z.infer<typeof StudentSchema>) {
         admission_number = `SHM-${new Date().getFullYear()}-${String(nextNum).padStart(3, "0")}`;
     }
 
+    const { fee_structure_id, discount_ugx, ...studentData } = validated;
+
     const { data: student, error: studentError } = await supabase
       .from("students")
       .insert({
-        ...validated,
+        ...studentData,
         school_id: actor.school_id,
         admission_number,
         gender: validated.gender || "male",
@@ -51,25 +59,27 @@ export async function createStudent(data: z.infer<typeof StudentSchema>) {
     if (studentError) return { error: studentError.message };
 
     // Auto-bill if fee_structure_id is provided
-    if (validated.fee_structure_id) {
+    if (fee_structure_id) {
         const { data: feeStructure } = await supabase
             .from("fee_structures")
             .select("amount_ugx, term_label")
-            .eq("id", validated.fee_structure_id)
+            .eq("id", fee_structure_id)
             .single() as { data: { amount_ugx: number; term_label: string } | null };
 
         if (feeStructure) {
+            const finalDiscount = Math.max(0, discount_ugx ?? 0);
+            const balanceUgx = Math.max(0, feeStructure.amount_ugx - finalDiscount);
             await supabase
                 .from("fee_invoices")
                 .insert({
                     school_id: actor.school_id,
                     student_id: student.id,
-                    fee_structure_id: validated.fee_structure_id,
+                    fee_structure_id: fee_structure_id,
                     term_label: feeStructure.term_label,
                     amount_ugx: feeStructure.amount_ugx,
-                    discount_ugx: validated.discount_ugx,
+                    discount_ugx: finalDiscount,
                     amount_paid_ugx: 0,
-                    balance_ugx: feeStructure.amount_ugx - validated.discount_ugx,
+                    balance_ugx: balanceUgx,
                     status: "pending",
                 });
         }
@@ -87,20 +97,38 @@ export async function bulkImportStudents(students: Array<Record<string, unknown>
         const { supabase, actor } = await requireFinanceActor();
         if (!actor) return { error: "Unauthorized" };
 
-        const { error } = await supabase
-            .from("students")
-            .insert(students.map(s => ({
-                ...s,
+        const cleanedStudents = students.map(s => {
+            const { fee_structure_id, discount_ugx, ...rest } = s as { fee_structure_id?: unknown; discount_ugx?: unknown; [key: string]: unknown };
+            // Using unused variables to satisfy eslint
+            void fee_structure_id;
+            void discount_ugx;
+            
+            let phone = rest.guardian_phone;
+            if (phone !== undefined && phone !== null) {
+                const cleanedPhone = String(phone).replace(/[\s\-\(\)\+]/g, "").trim();
+                if (!/^07\d{8}$/.test(cleanedPhone)) {
+                    throw new Error(`Invalid guardian phone number: ${phone}. Must be 10 digits starting with 07.`);
+                }
+                phone = cleanedPhone;
+            }
+            return {
+                ...rest,
+                guardian_phone: phone,
                 school_id: actor.school_id,
                 is_active: true,
-            })));
+            };
+        });
+
+        const { error } = await supabase
+            .from("students")
+            .insert(cleanedStudents);
 
         if (error) return { error: error.message };
 
         revalidatePath("/students");
         return { success: true };
-    } catch {
-        return { error: "Failed to import students" };
+    } catch (e) {
+        return { error: e instanceof Error ? e.message : "Failed to import students" };
     }
 }
 

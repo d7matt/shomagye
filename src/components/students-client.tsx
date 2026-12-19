@@ -34,7 +34,12 @@ const StudentFormSchema = z.object({
   gender: z.enum(["male", "female"]),
   residency: z.enum(["day", "boarding"]),
   guardian_name: z.string().min(1, "Guardian name is required"),
-  guardian_phone: z.string().min(1, "Guardian phone is required"),
+  guardian_phone: z.string()
+    .min(1, "Guardian phone is required")
+    .transform(val => val.replace(/[\s\-\(\)\+]/g, "").trim())
+    .refine(val => /^07\d{8}$/.test(val), {
+      message: "Phone must be exactly 10 digits starting with 07 (e.g. 0770000000)"
+    }),
   discount_ugx: z.string().optional(),
 });
 
@@ -73,6 +78,7 @@ export function StudentsClient({
     startTransition(async () => {
       const payload = {
         ...data,
+        guardian_phone: data.guardian_phone.replace(/[\s\-\(\)\+]/g, "").trim(),
         discount_ugx: Number(data.discount_ugx || 0),
       };
       const result = await createStudent(payload);
