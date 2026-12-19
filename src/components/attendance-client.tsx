@@ -4,10 +4,38 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
+import { saveStudentAttendanceBatch, issueGatePass } from "@/actions/campus";
 
 export function AttendanceClient({ initialStudents }: { initialStudents: Array<{ id: string; full_name?: string; first_name?: string; last_name?: string; class_name?: string | null; [key: string]: unknown }> }) {
   const [tab, setTab] = useState<"roll-call" | "staff" | "gate-pass">("roll-call");
   const [selectedClass, setSelectedClass] = useState<string>("all");
+  const [attendance, setAttendance] = useState<Record<string, 'present' | 'absent' | 'late'>>({});
+  const [saving, setSaving] = useState(false);
+  const [gatePassStudent, setGatePassStudent] = useState("");
+  const [gatePassReason, setGatePassReason] = useState("");
+
+  const toggleStatus = (id: string, status: 'present' | 'absent' | 'late') => {
+    setAttendance(prev => ({ ...prev, [id]: status }));
+  };
+
+  const markAllPresent = () => {
+    const newAttendance: Record<string, 'present' | 'absent' | 'late'> = {};
+    filteredStudents.forEach(s => newAttendance[s.id] = 'present');
+    setAttendance(newAttendance);
+  };
+
+  const saveRollCall = async () => {
+    setSaving(true);
+    const payload = Object.entries(attendance).map(([student_id, status]) => ({
+        student_id,
+        status,
+        date: new Date().toISOString().split('T')[0]
+    }));
+    const { error } = await saveStudentAttendanceBatch(payload);
+    setSaving(false);
+    if (error) alert("Error: " + error);
+    else alert("Attendance saved!");
+  };
 
   const classes = Array.from(new Set(initialStudents.map(s => s.class_name).filter((c): c is string => Boolean(c))));
   const filteredStudents = selectedClass === "all" 
@@ -36,8 +64,8 @@ export function AttendanceClient({ initialStudents }: { initialStudents: Array<{
                </select>
              </div>
              <div className="flex gap-2">
-               <Button variant="outline">Mark All Present</Button>
-               <Button>Save Roll-Call</Button>
+               <Button variant="outline" onClick={markAllPresent}>Mark All Present</Button>
+               <Button onClick={saveRollCall} disabled={saving}>{saving ? 'Saving...' : 'Save Roll-Call'}</Button>
              </div>
           </div>
           <Table>
@@ -45,18 +73,23 @@ export function AttendanceClient({ initialStudents }: { initialStudents: Array<{
               <TableRow>
                 <TableHead>Student</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredStudents.length === 0 ? (
-                <TableRow><TableCell colSpan={3} className="text-center italic">No students found.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={2} className="text-center italic">No students found.</TableCell></TableRow>
               ) : (
                 filteredStudents.map(s => (
                   <TableRow key={s.id}>
                     <TableCell>{s.full_name}</TableCell>
-                    <TableCell>...</TableCell>
-                    <TableCell>...</TableCell>
+                    <TableCell>
+                       <select value={attendance[s.id] || ''} onChange={(e) => toggleStatus(s.id, e.target.value as 'present' | 'absent' | 'late')} className="border rounded p-1 text-sm">
+                         <option value="">Select...</option>
+                         <option value="present">Present</option>
+                         <option value="absent">Absent</option>
+                         <option value="late">Late</option>
+                       </select>
+                    </TableCell>
                   </TableRow>
                 ))
               )}
@@ -87,9 +120,20 @@ export function AttendanceClient({ initialStudents }: { initialStudents: Array<{
           <Card className="p-4 border-dashed">
             <h3 className="font-semibold mb-2">New Gate Pass</h3>
             <div className="grid grid-cols-2 gap-4">
-              <input type="text" placeholder="Student Name" className="border p-2 rounded text-sm"/>
-              <input type="text" placeholder="Reason" className="border p-2 rounded text-sm"/>
-              <Button className="col-span-2">Issue Gate Pass</Button>
+              <select className="border p-2 rounded text-sm" value={gatePassStudent} onChange={(e) => setGatePassStudent(e.target.value)}>
+                <option value="">Select Student...</option>
+                {initialStudents.map(s => <option key={s.id} value={s.id}>{s.full_name} ({s.class_name || 'N/A'})</option>)}
+              </select>
+              <input type="text" placeholder="Reason" className="border p-2 rounded text-sm" value={gatePassReason} onChange={(e) => setGatePassReason(e.target.value)} />
+              <Button className="col-span-2" onClick={async () => {
+                const res = await issueGatePass({ student_id: gatePassStudent, reason: gatePassReason }) as { error?: string };
+                if (res?.error) alert("Error: " + res.error);
+                else {
+                  alert("Gate pass issued successfully!");
+                  setGatePassReason("");
+                  setGatePassStudent("");
+                }
+              }}>Issue Gate Pass</Button>
             </div>
           </Card>
           <Table>

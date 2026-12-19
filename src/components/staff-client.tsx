@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { toggleDutyAssignment, updateUserRole } from "@/actions/campus";
+import { Input } from "@/components/ui/input";
+import { toggleDutyAssignment, updateUserRole, upsertStaffMember } from "@/actions/campus";
 import { Badge } from "@/components/ui/badge";
 
 interface StaffMember {
@@ -29,6 +30,20 @@ interface StaffData {
 
 export function StaffClient() {
   const [data, setData] = useState<StaffData | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const [newStaff, setNewStaff] = useState({ full_name: '', role: 'Staff', phone: '', salary: 0 });
+
+  const addStaff = async () => {
+    const formData = new FormData();
+    formData.append("data", JSON.stringify(newStaff));
+    const res = (await upsertStaffMember(formData)) as { error?: string };
+    if (res?.error) alert("Error: " + res.error);
+    else {
+      setIsAdding(false);
+      alert("Staff added!");
+      window.location.reload();
+    }
+  };
 
   useEffect(() => {
     async function loadData() {
@@ -57,8 +72,16 @@ export function StaffClient() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold">Staff Members</h2>
-        {canManage && <Button size="sm">+ Add Staff</Button>}
+        {canManage && <Button size="sm" onClick={() => setIsAdding(!isAdding)}>{isAdding ? 'Cancel' : '+ Add Staff'}</Button>}
       </div>
+
+      {isAdding && (
+        <div className="bg-muted p-4 rounded-lg grid grid-cols-2 gap-4">
+          <Input placeholder="Full Name" onChange={(e) => setNewStaff({...newStaff, full_name: e.target.value})} />
+          <Input placeholder="Salary" type="number" onChange={(e) => setNewStaff({...newStaff, salary: Number(e.target.value)})} />
+          <Button onClick={addStaff} className="col-span-2">Submit</Button>
+        </div>
+      )}
 
       <Table>
         <TableHeader>
