@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { updateStaffRole, upsertStaffMember } from "@/actions/campus";
+import { upsertStaffMember } from "@/actions/campus";
 import { Badge } from "@/components/ui/badge";
 
 interface StaffMember {
@@ -37,9 +37,6 @@ export function StaffClient() {
   const [isTeaching, setIsTeaching] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error', message: string } | null>(null);
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
-  const [roleSaving, setRoleSaving] = useState<string | null>(null);
-  const [roleSaved, setRoleSaved] = useState<string | null>(null);
-  const [localRoles, setLocalRoles] = useState<Record<string, string>>({});
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [newStaff, setNewStaff] = useState<Record<string, unknown>>({ full_name: '', role: 'Staff', phone: '', basic_salary: 0 });
   const subjects = ["Math", "English", "Science", "SST", "Physics", "Chemistry", "Biology", "Geography", "History", "Literature", "Kiswahili", "Luganda", "CRE/IRE", "Entrepreneurship", "ICT", "Agriculture", "Art & Design", "PE"];
@@ -139,6 +136,8 @@ export function StaffClient() {
         }}>{isAdding ? 'Cancel' : '+ Add Staff'}</Button>}
       </div>
 
+      {feedback && <div className={`p-4 rounded-lg text-sm ${feedback.type === 'error' ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`}>{feedback.message}</div>}
+
       {isAdding && (
         <div className="bg-muted p-4 rounded-lg grid grid-cols-2 gap-4">
           <Input placeholder="Full Name" value={(newStaff.full_name as string) || ''} onChange={(e) => setNewStaff({...newStaff, full_name: e.target.value})} />
@@ -171,7 +170,6 @@ export function StaffClient() {
             </select>
           )}
           <Input placeholder="Extra assignments / duties (comma separated)" className="col-span-2" value={(newStaff.duties as string) || ''} onChange={(e) => setNewStaff({...newStaff, duties: e.target.value})} />
-          {feedback && <p className={`col-span-2 text-center text-sm ${feedback.type === 'error' ? 'text-red-500' : 'text-green-500'}`}>{feedback.message}</p>}
           <Button onClick={addStaff} className="col-span-2" disabled={loading}>{loading ? 'Saving...' : (editingStaff ? 'Update Staff' : 'Submit')}</Button>
         </div>
       )}
@@ -191,40 +189,17 @@ export function StaffClient() {
           ) : (
             data.staff.map((s) => (
               <TableRow key={s.id}>
-                <TableCell>{s.full_name}</TableCell>
                 <TableCell>
-                  {canManage ? (
-                    <div className="flex items-center gap-2">
-                      <select 
-                        defaultValue={s.role || 'Staff'} 
-                        onChange={(e) => setLocalRoles({...localRoles, [s.id]: e.target.value})}
-                        className="bg-transparent border rounded p-1 text-xs"
-                      >
-                        {['director', 'headteacher', 'dos', 'bursar', 'accountant', 'teacher', 'support_staff'].map(r => <option key={r} value={r}>{r}</option>)}
-                      </select>
-                      <Button size="xs" variant="ghost" onClick={async () => {
-                          setRoleSaving(s.id);
-                          setRoleSaved(null);
-                          const res = await updateStaffRole(s.id, localRoles[s.id] || s.role || 'Staff');
-                          setRoleSaving(null);
-                          if (!res.error) {
-                             setRoleSaved(s.id);
-                             setTimeout(() => setRoleSaved(null), 2000);
-                             // Refresh
-                             const supabase = createClient();
-                             const { data: staff } = await supabase.from("staff_members").select("*");
-                             setData(prev => prev ? {...prev, staff: (staff as unknown as StaffMember[]) || prev.staff} : null);
-                          } else {
-                             alert(res.error);
-                          }
-                      }}>
-                        {roleSaving === s.id ? '...' : roleSaved === s.id ? 'Saved' : 'Save'}
-                      </Button>
-                    </div>
-                  ) : (
-                    <Badge variant="outline">{s.role || 'Staff'}</Badge>
-                  )}
+                    <button className="text-left font-medium hover:underline text-blue-600" onClick={() => {
+                        setEditingStaff(s);
+                        setIsTeaching(s.role !== 'teacher' && nonTeachingRoles.includes(s.role || '') ? false : true);
+                        setNewStaff({...s, salary: s.basic_salary, duties: data.duties.filter(d => d.staff_id === s.id).map(d => d.duty).join(', ')});
+                        setIsAdding(true);
+                    }}>
+                        {s.full_name}
+                    </button>
                 </TableCell>
+                <TableCell><Badge variant="outline" className="capitalize">{s.role || 'Staff'}</Badge></TableCell>
                 <TableCell>
                   <div className="flex flex-wrap gap-1">
                     {(data.duties.filter(d => d.staff_id === s.id).map(d => d.duty)).join(', ') || '—'}

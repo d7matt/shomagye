@@ -259,8 +259,8 @@ export async function issueGatePass(data: Record<string, unknown>) {
 }
 
 export async function updateStaffRole(staffId: string, newRole: string) {
-  const role = await getRole();
-  if (!role || !['Director', 'Headteacher'].includes(role)) {
+  const role = (await getRole())?.toLowerCase() || "";
+  if (!role || !['director', 'headteacher'].includes(role)) {
     return { error: "Unauthorized" };
   }
 
