@@ -29,8 +29,8 @@ async function logAudit(action: string, entity_id: string, details: Record<strin
 }
 
 export async function upsertStaffMember(formData: FormData) {
-  const role = await getRole();
-  if (!role || !['Director', 'Headteacher', 'DOS'].includes(role)) {
+  const role = (await getRole())?.toLowerCase() || "";
+  if (!role || !['director', 'headteacher', 'dos'].includes(role)) {
     return { error: "Unauthorized" };
   }
 
@@ -83,7 +83,12 @@ export async function toggleDutyAssignment(staffId: string, duty: string) {
 
 export async function saveStudentAttendanceBatch(attendance: Record<string, unknown>[]) {
   const supabase = await createClient();
-  const { error } = await supabase.from("student_attendance").upsert(attendance, { ignoreDuplicates: true });
+  const processed = attendance.map((a) => {
+    const record = a as Record<string, unknown>;
+    const { date, ...rest } = record;
+    return { ...rest, attendance_date: date || rest.attendance_date };
+  });
+  const { error } = await supabase.from("student_attendance").upsert(processed, { ignoreDuplicates: true });
   if (error) return { error: error.message };
   
   await logAudit("batch_attendance", "bulk", { count: attendance.length });

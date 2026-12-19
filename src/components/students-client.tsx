@@ -9,7 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { StatusBadge } from "@/components/status-badge";
 import { formatUGX } from "@/lib/formatters";
 import Link from "next/link";
-import { createStudent, updateStudent, getStudentFeeInvoices, recordFeePayment } from "@/actions/students";
+import { createStudent, updateStudent, getStudentFeeInvoices, recordFeePayment, toggleStudentActiveStatus, deleteStudent } from "@/actions/students";
+import { createClient } from "@/lib/supabase/client";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -99,8 +100,22 @@ export function StudentsClient({
   const [externalRef, setExternalRef] = useState<string>("");
   const [payerPhone, setPayerPhone] = useState<string>("");
   const [paymentNotes, setPaymentNotes] = useState<string>("");
-  const [paymentResult, setPaymentResult] = useState<{ success: boolean; receiptId?: string; details?: PaymentReceiptDetails } | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
+  const [currentUserRole, setCurrentUserRole] = useState<string>("");
   const [whatsappNotices, setWhatsappNotices] = useState<Record<string, string>>({});
+  const [paymentResult, setPaymentResult] = useState<{ success: boolean; receiptId?: string; details?: PaymentReceiptDetails } | null>(null);
+
+  useEffect(() => {
+    async function getRole() {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+        if (data) setCurrentUserRole(String(data.role || ""));
+      }
+    }
+    getRole();
+  }, []);
 
   const handleOpenPayment = async (student: Student, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -311,10 +326,12 @@ export function StudentsClient({
     });
   };
 
-  const filtered = students.filter(s => 
-    s.full_name?.toLowerCase().includes(search.toLowerCase()) ||
-    s.admission_number?.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = students.filter(s => {
+    const matchesSearch = s.full_name.toLowerCase().includes(search.toLowerCase()) || 
+           (s.admission_number || "").toLowerCase().includes(search.toLowerCase());
+    const matchesStatus = showInactive ? true : s.is_active;
+    return matchesSearch && matchesStatus;
+  });
 
   return (
     <div className="space-y-6 max-w-full overflow-x-hidden">
@@ -332,12 +349,20 @@ export function StudentsClient({
           onChange={(e) => setSearch(e.target.value)} 
           className="max-w-sm"
         />
-        <Button 
-          onClick={() => setShowAddForm(prev => !prev)}
-          disabled={isPending}
-        >
-          {showAddForm ? "Cancel" : "Add Student"}
-        </Button>
+        <div className="flex gap-2 items-center">
+          {currentUserRole === 'director' && (
+            <div className="flex items-center gap-2">
+              <span className="text-sm">Show Inactive</span>
+              <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
+            </div>
+          )}
+          <Button 
+            onClick={() => setShowAddForm(prev => !prev)}
+            disabled={isPending}
+          >
+            {showAddForm ? "Cancel" : "Add Student"}
+          </Button>
+        </div>
       </div>
 
       {(showAddForm || editingStudent) && (
@@ -517,15 +542,28 @@ export function StudentsClient({
                 <p>{selectedStudent.guardian_name}</p>
                 <p>{selectedStudent.guardian_phone}</p>
               </div>
-              <div className="space-y-2">
-                <div className="flex gap-2">
+              <div className="space-y-4">
+                <div className="flex gap-2 flex-wrap">
                   <Button onClick={() => { setSelectedStudent(null); setEditingStudent(selectedStudent); }}>Edit</Button>
                   <Button variant="outline" onClick={(e) => handleOpenPayment(selectedStudent, e)}>Record Payment</Button>
-                  <Button variant="outline" onClick={(e) => handleWhatsAppReminder(selectedStudent, e)}>WhatsApp Reminder</Button>
+                  {(currentUserRole === 'director' || currentUserRole === 'headteacher') && (
+                    <Button variant="outline" onClick={async () => {
+                      const res = await toggleStudentActiveStatus(selectedStudent.id, !selectedStudent.is_active);
+                      if (res.success) window.location.reload();
+                    }}>
+                      {selectedStudent.is_active ? 'Deactivate' : 'Reactivate'}
+                    </Button>
+                  )}
+                  {currentUserRole === 'director' && (
+                    <Button variant="destructive" onClick={async () => {
+                      if (confirm("Hard delete student?")) {
+                        const res = await deleteStudent(selectedStudent.id);
+                        if (res.error) alert(res.error);
+                        else window.location.reload();
+                      }
+                    }}>Delete</Button>
+                  )}
                 </div>
-                {whatsappNotices[selectedStudent.id] && (
-                  <p className="text-xs text-destructive">{whatsappNotices[selectedStudent.id]}</p>
-                )}
               </div>
             </div>
           </div>

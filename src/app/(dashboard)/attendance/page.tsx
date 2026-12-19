@@ -9,11 +9,17 @@ async function AttendanceContent() {
   
   const students = profile?.school_id ? (await supabase
     .from("students")
-    .select("id, full_name, class_name")
+    .select("id, full_name, class_name, admission_number")
     .eq("school_id", profile.school_id)
-    .eq("is_active", true)).data : [];
+    .eq("is_active", true)).data as Array<{ id: string; full_name?: string; class_name?: string | null; admission_number?: string }> : [];
 
-  return <AttendanceClient initialStudents={students as Array<{ id: string; full_name?: string; first_name?: string; last_name?: string; class_name?: string | null; [key: string]: unknown }> || []} />;
+  const staff = profile?.school_id ? (await supabase
+    .from("staff_members")
+    .select("id, full_name")
+    .eq("school_id", profile.school_id)
+    .eq("status", "active")).data as Array<{ id: string; full_name?: string }> : [];
+
+  return <AttendanceClient initialStudents={students || []} initialStaff={staff || []} />;
 }
 
 export default function AttendancePage() {

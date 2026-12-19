@@ -1,13 +1,16 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
+  const router = useRouter();
   const [profile, setProfile] = useState<{ full_name?: string | null; phone?: string | null; avatar_url?: string | null; role?: string | null } | null>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -29,14 +32,21 @@ export default function ProfilePage() {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user?.id) return;
+    
+    let avatarUrl = profile.avatar_url;
+    if (avatarFile) {
+        if (avatarFile.size > 2 * 1024 * 1024) return alert("File too large");
+        const { data: uploadData } = await supabase.storage.from("avatars").upload(`${user.id}/avatar.${avatarFile.name.split('.').pop()}`, avatarFile, { upsert: true });
+        if (uploadData) avatarUrl = supabase.storage.from("avatars").getPublicUrl(uploadData.path).data.publicUrl;
+    }
+
     await supabase.from("profiles").update({
       full_name: profile.full_name,
       phone: profile.phone,
-      avatar_url: profile.avatar_url
+      avatar_url: avatarUrl
     }).eq("id", user.id);
     setIsEditing(false);
-    alert("Profile updated!");
-    window.location.reload(); // Simple way to refresh the header chip
+    router.refresh();
   }
 
   if (loading) return <div>Loading...</div>;
@@ -45,7 +55,7 @@ export default function ProfilePage() {
     <form onSubmit={updateProfile} className="space-y-4 max-w-md p-6">
       <h1 className="text-xl font-bold">Edit Profile</h1>
       <Input value={profile?.full_name ?? ""} onChange={(e) => setProfile((prev) => ({ ...(prev ?? {}), full_name: e.target.value } as { full_name?: string | null; phone?: string | null; avatar_url?: string | null; role?: string | null }))} placeholder="Full Name" />
-      <Input value={profile?.phone || ''} onChange={(e) => setProfile((prev) => ({ ...(prev ?? {}), phone: e.target.value } as { full_name?: string | null; phone?: string | null; avatar_url?: string | null; role?: string | null }))} placeholder="Phone" />
+      <Input type="file" accept="image/*" onChange={(e) => setAvatarFile(e.target.files?.[0] || null)} />
       <div className="flex gap-2">
         <Button type="submit">Save Changes</Button>
         <Button type="button" variant="outline" onClick={() => setIsEditing(false)}>Cancel</Button>

@@ -30,7 +30,6 @@ export async function createStudent(data: z.infer<typeof StudentSchema>) {
 
     const validated = StudentSchema.parse(data);
     
-    // Auto-generate admission_number if empty
     let admission_number = validated.admission_number;
     if (!admission_number) {
         const { count } = await supabase
@@ -58,7 +57,6 @@ export async function createStudent(data: z.infer<typeof StudentSchema>) {
 
     if (studentError) return { error: studentError.message };
 
-    // Auto-bill if fee_structure_id is provided
     if (fee_structure_id) {
         const { data: feeStructure } = await supabase
             .from("fee_structures")
@@ -138,44 +136,71 @@ export async function updateStudent(id: string, data: {
   }
 }
 
-export async function bulkImportStudents(students: Array<Record<string, unknown>>) {
-    try {
-        const { supabase, actor } = await requireFinanceActor();
-        if (!actor) return { error: "Unauthorized" };
+export async function toggleStudentActiveStatus(id: string, is_active: boolean) {
+  try {
+    const { supabase, actor } = await requireFinanceActor();
+    if (!actor) return { error: "Unauthorized" };
+    const { data: profile } = await supabase.from("profiles").select("role").eq("id", actor.id).single();
+    const role = (profile?.role || "").toString().toLowerCase();
+    if (!["director", "headteacher"].includes(role)) return { error: "Unauthorized" };
 
-        const cleanedStudents = students.map(s => {
-            const { fee_structure_id, discount_ugx, ...rest } = s as { fee_structure_id?: unknown; discount_ugx?: unknown; [key: string]: unknown };
-            // Using unused variables to satisfy eslint
-            void fee_structure_id;
-            void discount_ugx;
-            
-            let phone = rest.guardian_phone;
-            if (phone !== undefined && phone !== null) {
-                const cleanedPhone = String(phone).replace(/[\s\-\(\)\+]/g, "").trim();
-                if (!/^07\d{8}$/.test(cleanedPhone)) {
-                    throw new Error(`Invalid guardian phone number: ${phone}. Must be 10 digits starting with 07.`);
-                }
-                phone = cleanedPhone;
-            }
-            return {
-                ...rest,
-                guardian_phone: phone,
-                school_id: actor.school_id,
-                is_active: true,
-            };
-        });
+    const { error } = await supabase.from("students").update({ is_active }).eq("id", id).eq("school_id", actor.school_id);
+    if (error) return { error: error.message };
+    revalidatePath("/students");
+    return { success: true };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed to toggle status" };
+  }
+}
 
-        const { error } = await supabase
-            .from("students")
-            .insert(cleanedStudents);
+export async function deleteStudent(id: string) {
+  try {
+    const { supabase, actor } = await requireFinanceActor();
+    if (!actor) return { error: "Unauthorized" };
+    const { data: profile } = await supabase.from("profiles").select("role").eq("id", actor.id).single();
+    if ((profile?.role || "").toString().toLowerCase() !== "director") return { error: "Director only action" };
 
-        if (error) return { error: error.message };
+    const { count: paymentCount } = await supabase.from("fee_payments").select("*", { count: "exact", head: true }).eq("student_id", id);
+    const { count: attCount } = await supabase.from("student_attendance").select("*", { count: "exact", head: true }).eq("student_id", id);
 
-        revalidatePath("/students");
-        return { success: true };
-    } catch (e) {
-        return { error: e instanceof Error ? e.message : "Failed to import students" };
+    if ((paymentCount || 0) > 0 || (attCount || 0) > 0) {
+      return { error: "Cannot delete student with linked payments or attendance records." };
     }
+
+    const { error } = await supabase.from("students").delete().eq("id", id).eq("school_id", actor.school_id);
+    if (error) return { error: error.message };
+    revalidatePath("/students");
+    return { success: true };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed to delete student" };
+  }
+}
+
+export async function getStudents() {
+  try {
+    const { supabase, actor } = await requireFinanceActor();
+    if (!actor) return [];
+
+    const { data } = await supabase
+      .from("students")
+      .select("id, full_name, admission_number, is_active, class_name, stream, residency, guardian_name, guardian_phone, gender")
+      .eq("school_id", actor.school_id);
+
+    return (data || []).map((s: Record<string, unknown>) => ({
+      id: String(s.id),
+      full_name: String(s.full_name || "Unknown"),
+      admission_number: String(s.admission_number || s.admission_no || "N/A"),
+      is_active: Boolean(s.is_active),
+      class_name: s.class_name,
+      stream: s.stream,
+      residency: s.residency,
+      guardian_name: s.guardian_name,
+      guardian_phone: s.guardian_phone,
+      gender: s.gender
+    }));
+  } catch {
+    return [];
+  }
 }
 
 export async function billActiveStudents(feeStructureId: string) {
@@ -202,7 +227,6 @@ export async function billActiveStudents(feeStructureId: string) {
         const createdIds: string[] = [];
         let skippedCount = 0;
 
-        // For each student, check if they have an invoice for this term_label and fee_structure_id
         for (const student of students) {
             const { data: existingInvoice } = await supabase
                 .from("fee_invoices")
@@ -240,8 +264,6 @@ export async function billActiveStudents(feeStructureId: string) {
         }
 
         const createdCount = createdIds.length;
-
-        // If zero invoices were newly created (all were skipped), return error
         if (createdCount === 0) {
             revalidatePath("/students");
             revalidatePath("/fees");
@@ -258,42 +280,6 @@ export async function billActiveStudents(feeStructureId: string) {
         revalidatePath("/fees");
         revalidatePath("/dashboard");
         return { error: e instanceof Error ? e.message : "Failed to bill students" };
-    }
-}
-
-export async function recordFeePayment(
-    fee_invoice_id: string,
-    amount_ugx: number,
-    method: string,
-    external_ref?: string,
-    payer_phone?: string,
-    notes?: string
-) {
-    try {
-        const { supabase, actor } = await requireFinanceActor();
-        if (!actor) return { error: "Unauthorized" };
-
-        const { error } = await supabase.rpc("record_fee_payment", {
-            p_school_id: actor.school_id,
-            p_fee_invoice_id: fee_invoice_id,
-            p_amount_ugx: amount_ugx,
-            p_method: method,
-            p_external_ref: external_ref || null,
-            p_payer_phone: payer_phone || null,
-            p_notes: notes || null,
-            p_recorded_by: actor.id,
-        });
-
-        if (error) return { error: error.message };
-
-        revalidatePath("/students");
-        revalidatePath("/fees");
-        revalidatePath("/bursar/payments");
-        revalidatePath("/dashboard");
-
-        return { success: true };
-    } catch (e) {
-        return { error: e instanceof Error ? e.message : "Failed to record payment" };
     }
 }
 
@@ -344,36 +330,38 @@ export async function getStudentFeeInvoices(studentId: string): Promise<StudentF
     }
 }
 
-export async function getStudents() {
-  try {
-    const { supabase, actor } = await requireFinanceActor();
-    if (!actor) return [];
+export async function recordFeePayment(
+    fee_invoice_id: string,
+    amount_ugx: number,
+    method: string,
+    external_ref?: string,
+    payer_phone?: string,
+    notes?: string
+) {
+    try {
+        const { supabase, actor } = await requireFinanceActor();
+        if (!actor) return { error: "Unauthorized" };
 
-    console.log("Fetching students for school_id:", actor.school_id);
-        const { data, error, count } = await supabase
-          .from("students")
-          .select("id, full_name, admission_number")
-          .eq("school_id", actor.school_id);
-    
-        console.log("Students debug:", { count, dataLength: data?.length, error });
+        const { error } = await supabase.rpc("record_fee_payment", {
+            p_school_id: actor.school_id,
+            p_fee_invoice_id: fee_invoice_id,
+            p_amount_ugx: amount_ugx,
+            p_method: method,
+            p_external_ref: external_ref || null,
+            p_payer_phone: payer_phone || null,
+            p_notes: notes || null,
+            p_recorded_by: actor.id,
+        });
 
-        if (error) {
-          console.error("Error fetching students:", {
-            code: error.code,
-            message: error.message,
-            details: error.details,
-            hint: error.hint,
-            schoolId: actor.school_id
-          });
-          return [];
-        }
+        if (error) return { error: error.message };
 
-        return (data || []).map((s: Record<string, unknown>) => ({
-          id: String(s.id),
-          full_name: String(s.full_name || "Unknown"),
-          admission_number: String(s.admission_number || s.admission_no || "N/A")
-        }));
-  } catch {
-    return [];
-  }
+        revalidatePath("/students");
+        revalidatePath("/fees");
+        revalidatePath("/bursar/payments");
+        revalidatePath("/dashboard");
+
+        return { success: true };
+    } catch (e) {
+        return { error: e instanceof Error ? e.message : "Failed to record payment" };
+    }
 }
