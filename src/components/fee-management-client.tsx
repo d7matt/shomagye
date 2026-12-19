@@ -1,7 +1,8 @@
 "use client";
 
 // Remove unused Skeleton import
-import { useState, useMemo, useTransition } from "react";
+import { useState, useMemo, useTransition, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -22,20 +23,54 @@ const FeeSchema = z.object({
 type FeeFormValues = z.infer<typeof FeeSchema>;
 
 export default function FeeManagementClient({ feeStructures }: { feeStructures: FeeStructure[] }) {
+  const router = useRouter();
+  const [structures, setStructures] = useState(feeStructures);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [loadingIds, setLoadingIds] = useState<Record<string, boolean>>({});
+  const [rowErrors, setRowErrors] = useState<Record<string, string | null>>({});
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStructures(feeStructures);
+  }, [feeStructures]);
+
   const { register, handleSubmit, reset, formState: { errors: formErrors } } = useForm<FeeFormValues>({
     resolver: zodResolver(FeeSchema),
   });
 
   const filteredStructures = useMemo(() => {
-    return feeStructures.filter((fs) => 
+    return structures.filter((fs) => 
         fs.name.toLowerCase().includes(search.toLowerCase()) || 
         fs.term_label.toLowerCase().includes(search.toLowerCase())
     );
-  }, [feeStructures, search]);
+  }, [structures, search]);
+
+  const handleToggle = async (id: string, is_active: boolean) => {
+    setLoadingIds(prev => ({ ...prev, [id]: true }));
+    setRowErrors(prev => ({ ...prev, [id]: null }));
+
+    // Optimistic Update
+    const originalStructures = [...structures];
+    setStructures(prev => prev.map(fs => fs.id === id ? { ...fs, is_active: !is_active } : fs));
+
+    try {
+      const result = await toggleFeeStructure(id, !is_active);
+      if (result.error) {
+        setRowErrors(prev => ({ ...prev, [id]: result.error || "Failed to toggle status" }));
+        setStructures(originalStructures); // Revert
+      } else {
+        router.refresh(); // Sync KPI strip
+      }
+    } catch {
+      setRowErrors(prev => ({ ...prev, [id]: "An unexpected error occurred" }));
+      setStructures(originalStructures); // Revert
+    } finally {
+      setLoadingIds(prev => ({ ...prev, [id]: false }));
+    }
+  };
 
   const onSubmit: SubmitHandler<FeeFormValues> = (data) => {
     setError(null);
@@ -53,6 +88,7 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
       } else {
         reset();
         setSuccess("Fee structure created successfully.");
+        router.refresh();
       }
     });
   };
@@ -131,10 +167,12 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
                         <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => toggleFeeStructure(fs.id, !fs.is_active)}
+                        disabled={loadingIds[fs.id]}
+                        onClick={() => handleToggle(fs.id, fs.is_active)}
                         >
-                        {fs.is_active ? "Deactivate" : "Activate"}
+                        {loadingIds[fs.id] ? "Updating..." : fs.is_active ? "Deactivate" : "Activate"}
                         </Button>
+                        {rowErrors[fs.id] && <p className="text-xs text-destructive mt-1">{rowErrors[fs.id]}</p>}
                     </TableCell>
                     </TableRow>
                 ))

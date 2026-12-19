@@ -101,18 +101,22 @@ export async function createFeeStructure(data: z.infer<typeof FeeStructureSchema
 }
 
 export async function toggleFeeStructure(id: string, is_active: boolean) {
-  const { supabase, actor } = await requireFinanceActor();
-  if (!actor) throw new Error("Unauthorized: Finance access required.");
+  try {
+    const { supabase, actor } = await requireFinanceActor();
+    if (!actor) return { error: "Unauthorized: Finance access required." };
 
-  const { error } = await supabase
-    .from("fee_structures")
-    .update({ is_active })
-    .eq("id", id)
-    .eq("school_id", actor.school_id);
+    const { error } = await supabase
+      .from("fee_structures")
+      .update({ is_active })
+      .eq("id", id)
+      .eq("school_id", actor.school_id);
 
-  if (error) throw new Error(error.message);
-  revalidatePath("/fees");
-  return { success: true };
+    if (error) return { error: error.message };
+    revalidatePath("/fees");
+    return { success: true, is_active };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "An unexpected error occurred." };
+  }
 }
 
 export interface FeeInvoiceRow {
