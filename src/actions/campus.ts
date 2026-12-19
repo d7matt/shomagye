@@ -57,7 +57,7 @@ export async function upsertStaffMember(formData: FormData) {
     ...(staffId ? { id: staffId } : {}), 
     ...data, 
     school_id: profile.school_id 
-  }).select().single();
+  }).select("id, role").single();
 
   if (error) return { error: error.message };
   const sid = staffData.id as string;
