@@ -346,14 +346,24 @@ export async function getStudents() {
     const { data, error } = await supabase
       .from("students")
       .select("id, full_name, admission_number, admission_no, is_active")
-      .eq("school_id", actor.school_id)
-      .eq("is_active", true);
+      .eq("school_id", actor.school_id);
 
     if (error) {
       console.error("Error fetching students:", error);
       return [];
     }
-    return (data || []).map((s: Record<string, unknown>) => ({
+    
+    // Debugging: Log if we have students but they're inactive
+    if (data && data.length > 0) {
+        const activeCount = data.filter(s => s.is_active).length;
+        if (activeCount === 0) {
+            console.warn("All students are inactive:", data.length);
+        }
+    }
+
+    return (data || [])
+      .filter((s) => s.is_active === true || s.is_active === null)
+      .map((s: Record<string, unknown>) => ({
       id: String(s.id),
       full_name: String(s.full_name || "Unknown"),
       admission_number: String(s.admission_number || s.admission_no || "N/A"),
