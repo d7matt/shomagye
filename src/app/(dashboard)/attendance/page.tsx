@@ -15,18 +15,30 @@ async function AttendanceContent() {
 
   const staff = profile?.school_id ? (await supabase
     .from("staff_members")
-    .select("id, full_name")
+    .select("id, full_name, role, department, class_level")
     .eq("school_id", profile.school_id)
-    .eq("status", "active")).data as Array<{ id: string; full_name?: string }> : [];
+    .eq("status", "active")).data as Array<{ id: string; full_name?: string; role?: string; department?: string; class_level?: string }> : [];
 
-  const gatePasses = profile?.school_id ? (await supabase
-    .from("boarding_gate_passes")
-    .select("*, students(full_name, class_name)")
-    .eq("school_id", profile.school_id)
-    .order("created_at", { ascending: false })
-    .limit(50)).data || [] : [];
+  const todayEAT = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Kampala',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
 
-  return <AttendanceClient initialStudents={students || []} initialStaff={staff || []} initialGatePasses={gatePasses} currentUserRole={profile?.role || null} />;
+  const staffAttendance = (profile?.school_id ? (await supabase
+    .from("staff_attendance")
+    .select("*")
+    .eq("attendance_date", todayEAT)).data : []) as Array<{ id: string; staff_id: string; clock_in?: string; clock_out?: string; status?: string; [key: string]: unknown }>;
+
+  // const gatePasses = profile?.school_id ? (await supabase
+  //   .from("boarding_gate_passes")
+  //   .select("*, students(full_name, class_name)")
+  //   .eq("school_id", profile.school_id)
+  //   .order("created_at", { ascending: false })
+  //   .limit(50)).data || [] : [];
+
+  return <AttendanceClient initialStudents={students || []} initialStaff={staff || []} initialStaffAttendance={staffAttendance || []} currentUserRole={profile?.role || null} />;
 }
 
 export default function AttendancePage() {

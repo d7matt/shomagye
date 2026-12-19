@@ -160,21 +160,57 @@ export async function amendStudentAttendance(attendanceId: string, data: Record<
   return { success: true };
 }
 
-export async function clockStaffAttendance(staffId: string) {
+export async function clockStaffAttendance(staffId: string, status: string = 'present') {
   const now = new Date();
   const isLate = isAfterCutoff(now);
+  const todayEAT = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Kampala',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
   
   const supabase = await createClient();
-  const { error } = await supabase.from("staff_attendance").insert({
-    staff_id: staffId,
-    clock_in: now.toISOString(),
-    late: isLate,
-    status: 'present'
-  });
   
-  if (error) return { error: error.message };
-  
-  await logAudit("clock_in", staffId, { isLate });
+  // Check if already clocked in today
+  const { data: existing } = await supabase
+    .from("staff_attendance")
+    .select("id, clock_in, clock_out")
+    .eq("staff_id", staffId)
+    .eq("attendance_date", todayEAT)
+    .single();
+
+  if (existing) {
+    const record = existing as { id: string; clock_in?: string; clock_out?: string };
+    if (!record.clock_out) {
+      // Clock out
+      const { error } = await supabase
+        .from("staff_attendance")
+        .update({ clock_out: now.toISOString(), status })
+        .eq("id", record.id);
+      if (error) return { error: error.message };
+      await logAudit("clock_out", staffId, { status });
+    } else {
+      // Already clocked out, update status/clock_in if needed or re-clock in
+      const { error } = await supabase
+        .from("staff_attendance")
+        .update({ clock_in: now.toISOString(), clock_out: null, status, late: isLate })
+        .eq("id", record.id);
+      if (error) return { error: error.message };
+      await logAudit("clock_in_update", staffId, { status, isLate });
+    }
+  } else {
+    const { error } = await supabase.from("staff_attendance").insert({
+      staff_id: staffId,
+      attendance_date: todayEAT,
+      clock_in: now.toISOString(),
+      late: isLate,
+      status
+    });
+    if (error) return { error: error.message };
+    await logAudit("clock_in", staffId, { isLate, status });
+  }
+
   revalidatePath("/attendance");
   return { success: true };
 }
@@ -182,7 +218,9 @@ export async function clockStaffAttendance(staffId: string) {
 export async function issueGatePass(data: Record<string, unknown>) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: profile } = user ? await supabase.from("profiles").select("school_id").eq("id", user.id).single() : { data: null };
+  const { data: profile } = user ? await supabase.from("profiles").select("school_id, full_name, email, role").eq("id", user.id).single() : { data: null };
+
+  const approverName = profile?.full_name || profile?.email || profile?.role || user?.email || user?.id || "Admin";
 
   const payload = {
     student_id: data.student_id,
@@ -190,6 +228,9 @@ export async function issueGatePass(data: Record<string, unknown>) {
     picked_by_name: (data.picked_by_name as string)?.trim() || '',
     picked_by_phone: data.picked_by_phone as string | undefined,
     expected_return: data.expected_return as string | undefined,
+    approved_by: approverName,
+    issued_by_user_id: user?.id,
+    issued_by_name: approverName,
     ...(profile?.school_id ? { school_id: profile.school_id } : {})
   };
 

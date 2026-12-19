@@ -7,10 +7,10 @@ import { Card } from "@/components/ui/card";
 import { saveStudentAttendanceBatch, issueGatePass, clockStaffAttendance } from "@/actions/campus";
 // import { format } from "date-fns-tz";
 
-export function AttendanceClient({ initialStudents, initialStaff, initialGatePasses = [], currentUserRole = null }: { 
+export function AttendanceClient({ initialStudents, initialStaff, initialStaffAttendance = [], currentUserRole = null }: { 
     initialStudents: Array<{ id: string; full_name?: string; admission_number?: string; class_name?: string | null; [key: string]: unknown }>;
-    initialStaff: Array<{ id: string; full_name?: string; [key: string]: unknown }>;
-    initialGatePasses?: Array<Record<string, unknown>>;
+    initialStaff: Array<{ id: string; full_name?: string; role?: string; department?: string; class_level?: string; [key: string]: unknown }>;
+    initialStaffAttendance?: Array<{ id: string; staff_id: string; clock_in?: string; clock_out?: string; status?: string; [key: string]: unknown }>;
     currentUserRole?: string | null;
 }) {
   const [tab, setTab] = useState<"roll-call" | "staff" | "gate-pass">("roll-call");
@@ -38,20 +38,52 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
   const [pickedByName, setPickedByName] = useState("");
   const [pickedByPhone, setPickedByPhone] = useState("");
   const [expectedReturn, setExpectedReturn] = useState("");
-  const [staffStatus, setStaffStatus] = useState<Record<string, {clocked: boolean, time: string}>>({});
-  const [staffLoading, setStaffLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const clockStaff = async (id: string) => {
-    setStaffLoading(true);
-    setErrorMessage(null);
-    const res = await clockStaffAttendance(id) as { error?: string };
-    if (res?.error) setErrorMessage(res.error);
-    else {
-        const now = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kampala' });
-        setStaffStatus(prev => ({...prev, [id]: {clocked: true, time: now}}));
+  
+  // Initialize staff status from initialStaffAttendance prop
+  const [staffStatus, setStaffStatus] = useState<Record<string, {clocked: boolean, time?: string, clockOutTime?: string, status: string}>>(() => {
+    const map: Record<string, {clocked: boolean, time?: string, clockOutTime?: string, status: string}> = {};
+    for (const record of initialStaffAttendance) {
+      if (record.staff_id) {
+        const cIn = record.clock_in ? new Date(record.clock_in).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kampala' }) : undefined;
+        const cOut = record.clock_out ? new Date(record.clock_out).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kampala' }) : undefined;
+        map[record.staff_id] = {
+          clocked: Boolean(record.clock_in && !record.clock_out),
+          time: cIn,
+          clockOutTime: cOut,
+          status: (record.status as string) || 'present'
+        };
+      }
     }
-    setStaffLoading(false);
+    return map;
+  });
+
+  const [staffStatusSelection, setStaffStatusSelection] = useState<Record<string, string>>({});
+  const [staffLoadingId, setStaffLoadingId] = useState<string | null>(null);
+  const [staffFeedback, setStaffFeedback] = useState<{ id?: string; type: 'success' | 'error'; message: string } | null>(null);
+
+  const clockStaff = async (id: string, customStatus?: string) => {
+    setStaffLoadingId(id);
+    setStaffFeedback(null);
+    const chosenStatus = customStatus || staffStatusSelection[id] || 'present';
+    const res = await clockStaffAttendance(id, chosenStatus) as { error?: string };
+    if (res?.error) {
+      setStaffFeedback({ id, type: 'error', message: res.error });
+    } else {
+      const nowStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kampala' });
+      const current = staffStatus[id];
+      const isCurrentlyClockedIn = current?.clocked;
+      setStaffStatus(prev => ({
+        ...prev,
+        [id]: {
+          clocked: !isCurrentlyClockedIn,
+          time: isCurrentlyClockedIn ? current.time : nowStr,
+          clockOutTime: isCurrentlyClockedIn ? nowStr : undefined,
+          status: chosenStatus
+        }
+      }));
+      setStaffFeedback({ id, type: 'success', message: isCurrentlyClockedIn ? `Clocked out at ${nowStr} (EAT)` : `Clocked in at ${nowStr} (EAT)` });
+    }
+    setStaffLoadingId(null);
   };
   const filteredSearch = useMemo(() => {
      return initialStudents.filter(s => 
@@ -169,7 +201,10 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
 
       {tab === "staff" && (
         <div className="space-y-4">
-          {errorMessage && <div className="p-4 bg-red-100 text-red-800 rounded">{errorMessage}</div>}
+          <div className="bg-muted/30 p-4 rounded-lg border text-sm">
+            <p><strong>Today&apos;s Date:</strong> {todayEAT} (EAT)</p>
+            <p className="text-muted-foreground">Standard arrival: 07:30 EAT</p>
+          </div>
           {initialStaff.length === 0 ? (
             <div className="p-8 text-center bg-muted/30 rounded-lg border text-muted-foreground">
               No active staff registered yet—add staff under Staff Management to clock in.
@@ -177,16 +212,48 @@ export function AttendanceClient({ initialStudents, initialStaff, initialGatePas
           ) : (
             <Table>
               <TableHeader>
-                <TableRow><TableHead>Staff</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow>
+                <TableRow>
+                    <TableHead>Staff</TableHead>
+                    <TableHead>Subtitle</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Clock In/Out</TableHead>
+                    <TableHead>Actions</TableHead>
+                </TableRow>
               </TableHeader>
               <TableBody>
-                {initialStaff.map(s => (
-                    <TableRow key={s.id}>
-                        <TableCell>{s.full_name}</TableCell>
-                        <TableCell>{staffStatus[s.id] ? `Clocked In at ${staffStatus[s.id].time}` : 'Not Clocked'}</TableCell>
-                        <TableCell><Button onClick={() => clockStaff(s.id)} disabled={staffLoading}>{staffStatus[s.id] ? 'Clock Out' : 'Clock In'}</Button></TableCell>
-                    </TableRow>
-                ))}
+                {initialStaff.map(s => {
+                    const status = staffStatus[s.id];
+                    return (
+                        <TableRow key={s.id}>
+                            <TableCell className="font-medium">{s.full_name}</TableCell>
+                            <TableCell className="text-xs text-muted-foreground">{s.role} {s.department ? `· ${s.department}` : ''}</TableCell>
+                            <TableCell>
+                                <select 
+                                    className="border rounded p-1 text-xs" 
+                                    value={status?.status || staffStatusSelection[s.id] || 'present'}
+                                    onChange={(e) => setStaffStatusSelection(prev => ({...prev, [s.id]: e.target.value}))}
+                                >
+                                    <option value="present">Present</option>
+                                    <option value="late">Late</option>
+                                    <option value="on_leave">On Leave</option>
+                                </select>
+                            </TableCell>
+                            <TableCell className="text-xs font-mono">
+                                {status?.time ? `In: ${status.time}` : '-'} {status?.clockOutTime ? `Out: ${status.clockOutTime}` : ''}
+                            </TableCell>
+                            <TableCell>
+                                <div className="flex flex-col gap-1">
+                                    <Button size="sm" onClick={() => clockStaff(s.id)} disabled={staffLoadingId === s.id}>
+                                        {status?.clocked ? 'Clock Out' : 'Clock In'}
+                                    </Button>
+                                    {staffFeedback?.id === s.id && (
+                                        <p className={`text-[10px] ${staffFeedback.type === 'error' ? 'text-red-500' : 'text-green-500'}`}>{staffFeedback.message}</p>
+                                    )}
+                                </div>
+                            </TableCell>
+                        </TableRow>
+                    );
+                })}
               </TableBody>
             </Table>
           )}

@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,7 @@ interface StaffData {
 }
 
 export function StaffClient() {
+  const router = useRouter();
   const [data, setData] = useState<StaffData | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -72,6 +74,18 @@ export function StaffClient() {
       setFeedback({type: 'success', message: "Staff added/updated"});
       setIsAdding(false);
       setNewStaff({ full_name: '', role: 'Staff', phone: '', basic_salary: 0 });
+      router.refresh();
+      // Immediately re-fetch staff & duties to update local state instantly
+      const supabase = createClient();
+      const [staff, duties] = await Promise.all([
+        supabase.from("staff_members").select("*"),
+        supabase.from("staff_duties").select("*")
+      ]);
+      setData(prev => prev ? {
+        ...prev,
+        staff: (staff.data as unknown as StaffMember[]) || prev.staff,
+        duties: (duties.data as unknown as StaffDuty[]) || prev.duties,
+      } : null);
     }
   };
 
