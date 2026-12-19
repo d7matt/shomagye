@@ -22,7 +22,6 @@ const FeeSchema = z.object({
 type FeeFormValues = z.infer<typeof FeeSchema>;
 
 export default function FeeManagementClient({ feeStructures }: { feeStructures: FeeStructure[] }) {
-  const [loading, setLoading] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -42,17 +41,18 @@ export default function FeeManagementClient({ feeStructures }: { feeStructures: 
     setError(null);
     setSuccess(null);
     startTransition(async () => {
-      try {
-        await createFeeStructure({
-          name: data.name,
-          amount_ugx: Number(data.amount_ugx),
-          term_label: data.term_label,
-          is_active: true,
-        });
+      const result = await createFeeStructure({
+        name: data.name,
+        amount_ugx: Number(data.amount_ugx),
+        term_label: data.term_label,
+        is_active: true,
+      });
+
+      if (result.error) {
+        setError(result.error);
+      } else {
         reset();
         setSuccess("Fee structure created successfully.");
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "An unexpected error occurred.");
       }
     });
   };
