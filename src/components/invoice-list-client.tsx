@@ -8,26 +8,17 @@ import { Input } from "@/components/ui/input";
 import { formatUGX } from "@/lib/formatters";
 import { StatusBadge } from "@/components/status-badge";
 
-interface Invoice {
-  id: string;
-  amount_ugx: number;
-  balance_ugx: number;
-  status: string;
-  term_label: string;
-  students?: {
-    full_name?: string | null;
-    admission_no?: string | null;
-  } | null;
-}
+import { getStudentInfo, FeeInvoice } from "@/components/fee-management-client";
 
-export default function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
+export default function InvoiceListClient({ invoices }: { invoices: FeeInvoice[] }) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
   const filteredInvoices = useMemo(() => {
     return invoices.filter((inv) => {
-        const matchesSearch = inv.students?.full_name?.toLowerCase().includes(search.toLowerCase()) || 
-                              inv.students?.admission_no?.toLowerCase().includes(search.toLowerCase());
+        const info = getStudentInfo(inv);
+        const matchesSearch = info.fullName.toLowerCase().includes(search.toLowerCase()) || 
+                              info.admissionNumber.toLowerCase().includes(search.toLowerCase());
         const matchesStatus = statusFilter === "all" || inv.status === statusFilter;
         return matchesSearch && matchesStatus;
     });
@@ -36,14 +27,17 @@ export default function InvoiceListClient({ invoices }: { invoices: Invoice[] })
   const exportToCsv = () => {
     const csvContent = [
       ["Student", "Admission No", "Amount", "Balance", "Status", "Term"],
-      ...invoices.map((inv) => [
-        inv.students?.full_name ?? "N/A",
-        inv.students?.admission_no ?? "N/A",
-        inv.amount_ugx,
-        inv.balance_ugx,
-        inv.status,
-        inv.term_label,
-      ]),
+      ...invoices.map((inv) => {
+        const info = getStudentInfo(inv);
+        return [
+          info.fullName,
+          info.admissionNumber,
+          inv.amount_ugx,
+          inv.balance_ugx,
+          inv.status,
+          inv.term_label,
+        ];
+      }),
     ]
       .map((e) => e.join(","))
       .join("\n");
@@ -106,8 +100,8 @@ export default function InvoiceListClient({ invoices }: { invoices: Invoice[] })
             {filteredInvoices.length > 0 ? (
                 filteredInvoices.map((inv) => (
                     <TableRow key={inv.id}>
-                      <TableCell className="font-medium">{inv.students?.full_name ?? "N/A"}</TableCell>
-                      <TableCell>{inv.students?.admission_no ?? "N/A"}</TableCell>
+                      <TableCell className="font-medium">{getStudentInfo(inv).fullName}</TableCell>
+                      <TableCell>{getStudentInfo(inv).admissionNumber}</TableCell>
                       <TableCell className="tabular-nums">{formatUGX(inv.amount_ugx)}</TableCell>
                       <TableCell className="tabular-nums">{formatUGX(inv.balance_ugx)}</TableCell>
                       <TableCell>

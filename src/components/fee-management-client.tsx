@@ -1,6 +1,27 @@
 "use client";
 
-// Remove unused Skeleton import
+export type StudentJoin = {
+  full_name?: string | null;
+  admission_no?: string | null;
+  admission_number?: string | null;
+};
+
+export const getStudentInfo = (inv: { students?: StudentJoin | StudentJoin[] | null }) => {
+  const student = Array.isArray(inv.students) ? inv.students[0] : inv.students;
+  return {
+    fullName: student?.full_name?.trim() || "N/A",
+    admissionNumber: student?.admission_number?.trim() || student?.admission_no?.trim() || "N/A",
+  };
+};
+
+export interface FeeInvoice {
+  id: string;
+  amount_ugx: number;
+  balance_ugx: number;
+  status: string;
+  term_label: string;
+  students?: StudentJoin | StudentJoin[] | null;
+}
 import { useState, useMemo, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";

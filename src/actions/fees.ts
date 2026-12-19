@@ -127,7 +127,7 @@ export interface FeeInvoiceRow {
   term_label: string;
   students: {
     full_name: string;
-    admission_no: string;
+    admission_number: string;
   } | null;
 }
 
@@ -138,6 +138,10 @@ interface RawFeeInvoice {
   status: string;
   term_label: string;
   student_id: string | null;
+  students: {
+    full_name: string;
+    admission_number: string;
+  }[] | null;
 }
 
 export async function getFeeInvoices(params: { term?: string; status?: string }) {
@@ -146,7 +150,18 @@ export async function getFeeInvoices(params: { term?: string; status?: string })
 
   let query = supabase
     .from("fee_invoices")
-    .select("id, amount_ugx, balance_ugx, status, term_label, student_id")
+    .select(`
+      id, 
+      amount_ugx, 
+      balance_ugx, 
+      status, 
+      term_label, 
+      student_id,
+      students (
+        full_name,
+        admission_number
+      )
+    `)
     .eq("school_id", actor.school_id)
     .order("created_at", { ascending: false });
 
@@ -158,29 +173,13 @@ export async function getFeeInvoices(params: { term?: string; status?: string })
   const invoices = (data || []) as unknown as RawFeeInvoice[];
   if (invoices.length === 0) return [];
 
-  const studentIds = Array.from(new Set(invoices.map((inv) => inv.student_id).filter(Boolean))) as string[];
-  
-  const studentsMap = new Map<string, { full_name: string; admission_no: string }>();
-  if (studentIds.length > 0) {
-    const { data: studentsData } = await supabase
-      .from("students")
-      .select("id, full_name, admission_no")
-      .in("id", studentIds);
-    
-    if (studentsData) {
-      for (const s of studentsData as Array<{ id: string; full_name: string; admission_no: string }>) {
-        studentsMap.set(s.id, { full_name: s.full_name, admission_no: s.admission_no });
-      }
-    }
-  }
-
   return invoices.map((inv) => ({
     id: inv.id,
     amount_ugx: inv.amount_ugx,
     balance_ugx: inv.balance_ugx,
     status: inv.status,
     term_label: inv.term_label,
-    students: inv.student_id ? studentsMap.get(inv.student_id) || null : null,
+    students: Array.isArray(inv.students) ? inv.students[0] : inv.students || null,
   })) as unknown as FeeInvoiceRow[];
 }
 
