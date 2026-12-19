@@ -36,10 +36,10 @@ export async function upsertStaffMember(formData: FormData) {
 
   const staffId = formData.get("id") as string;
   const data = JSON.parse(formData.get("data") as string);
+  const dutiesStr = formData.get("duties") as string;
   delete data.type;
 
   if (role === 'dos') {
-    // Limited to non-salary/assignment fields
     delete data.salary;
     delete data.assignment;
   }
@@ -53,16 +53,24 @@ export async function upsertStaffMember(formData: FormData) {
     return { error: "User school_id not found" };
   }
 
-  // Using staff_members for write operations
-  const { error } = await supabase.from("staff_members").upsert({ 
+  const { data: staffData, error } = await supabase.from("staff_members").upsert({ 
     ...(staffId ? { id: staffId } : {}), 
     ...data, 
     school_id: profile.school_id 
-  });
+  }).select().single();
 
   if (error) return { error: error.message };
+  const sid = staffData.id as string;
 
-  await logAudit("upsert_staff", staffId, data);
+  if (dutiesStr !== undefined) {
+      await supabase.from("staff_duties").delete().eq("staff_id", sid);
+      const duties = dutiesStr.split(',').map(d => d.trim()).filter(Boolean);
+      if (duties.length > 0) {
+        await supabase.from("staff_duties").insert(duties.map(d => ({ staff_id: sid, duty: d })));
+      }
+  }
+
+  await logAudit("upsert_staff", sid, data as Record<string, unknown>);
   revalidatePath("/staff");
   return { success: true };
 }
@@ -250,28 +258,31 @@ export async function issueGatePass(data: Record<string, unknown>) {
   return { success: true };
 }
 
-export async function updateUserRole(userId: string, newRole: string) {
+export async function updateStaffRole(staffId: string, newRole: string) {
   const role = await getRole();
   if (!role || !['Director', 'Headteacher'].includes(role)) {
     return { error: "Unauthorized" };
   }
 
   const supabase = await createClient();
-  
-  if (newRole !== 'Director') {
-    const { count } = await supabase
-      .from("profiles")
-      .select("*", { count: 'exact', head: true })
-      .eq("role", "Director");
-    if (count && count <= 1) {
-      return { error: "Cannot demote the last director." };
-    }
-  }
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Unauthorized" };
 
-  const { error } = await supabase.from("profiles").update({ role: newRole }).eq("id", userId);
+  const { data: profile } = await supabase.from("profiles").select("school_id").eq("id", user.id).single();
+  if (!profile?.school_id) return { error: "School ID not found" };
+
+  const { data, error } = await supabase
+    .from("staff_members")
+    .update({ role: newRole })
+    .eq("id", staffId)
+    .eq("school_id", profile.school_id)
+    .select()
+    .single();
+
   if (error) return { error: error.message };
+  if (!data) return { error: "Staff member not found" };
 
-  await logAudit("update_user_role", userId, { role: newRole });
+  await logAudit("update_staff_role", staffId, { role: newRole });
   revalidatePath("/staff");
   return { success: true };
 }

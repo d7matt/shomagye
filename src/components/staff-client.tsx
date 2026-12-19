@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { toggleDutyAssignment, updateUserRole, upsertStaffMember } from "@/actions/campus";
+import { updateStaffRole, upsertStaffMember } from "@/actions/campus";
 import { Badge } from "@/components/ui/badge";
 
 interface StaffMember {
@@ -73,7 +73,9 @@ export function StaffClient() {
       status: newStaff.status || 'active'
     };
     if ('salary' in staffPayload) delete staffPayload.salary;
+    if ('duties' in staffPayload) delete staffPayload.duties;
     formData.append("data", JSON.stringify(staffPayload));
+    formData.append("duties", (newStaff.duties as string) || '');
     const res = (await upsertStaffMember(formData)) as { error?: string };
     setLoading(false);
     if (res?.error) setFeedback({type: 'error', message: res.error});
@@ -168,6 +170,7 @@ export function StaffClient() {
                {nonTeachingRoles.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
           )}
+          <Input placeholder="Extra assignments / duties (comma separated)" className="col-span-2" value={(newStaff.duties as string) || ''} onChange={(e) => setNewStaff({...newStaff, duties: e.target.value})} />
           {feedback && <p className={`col-span-2 text-center text-sm ${feedback.type === 'error' ? 'text-red-500' : 'text-green-500'}`}>{feedback.message}</p>}
           <Button onClick={addStaff} className="col-span-2" disabled={loading}>{loading ? 'Saving...' : (editingStaff ? 'Update Staff' : 'Submit')}</Button>
         </div>
@@ -197,16 +200,22 @@ export function StaffClient() {
                         onChange={(e) => setLocalRoles({...localRoles, [s.id]: e.target.value})}
                         className="bg-transparent border rounded p-1 text-xs"
                       >
-                        {['Director', 'Headteacher', 'Staff', 'DOS'].map(r => <option key={r} value={r}>{r}</option>)}
+                        {['director', 'headteacher', 'dos', 'bursar', 'accountant', 'teacher', 'support_staff'].map(r => <option key={r} value={r}>{r}</option>)}
                       </select>
                       <Button size="xs" variant="ghost" onClick={async () => {
                           setRoleSaving(s.id);
                           setRoleSaved(null);
-                          const res = await updateUserRole(s.id, localRoles[s.id] || s.role || 'Staff');
+                          const res = await updateStaffRole(s.id, localRoles[s.id] || s.role || 'Staff');
                           setRoleSaving(null);
                           if (!res.error) {
                              setRoleSaved(s.id);
                              setTimeout(() => setRoleSaved(null), 2000);
+                             // Refresh
+                             const supabase = createClient();
+                             const { data: staff } = await supabase.from("staff_members").select("*");
+                             setData(prev => prev ? {...prev, staff: (staff as unknown as StaffMember[]) || prev.staff} : null);
+                          } else {
+                             alert(res.error);
                           }
                       }}>
                         {roleSaving === s.id ? '...' : roleSaved === s.id ? 'Saved' : 'Save'}
@@ -217,23 +226,14 @@ export function StaffClient() {
                   )}
                 </TableCell>
                 <TableCell>
-                  <div className="flex gap-1">
-                    {["gate_pass_issuer", "roll_call_lead"].map((duty) => (
-                      <Button
-                        key={duty}
-                        size="xs"
-                        variant={data.duties.find((d) => d.staff_id === s.id && d.duty === duty) ? "default" : "outline"}
-                        onClick={() => toggleDutyAssignment(s.id, duty)}
-                      >
-                        {duty.replace(/_/g, ' ')}
-                      </Button>
-                    ))}
+                  <div className="flex flex-wrap gap-1">
+                    {(data.duties.filter(d => d.staff_id === s.id).map(d => d.duty)).join(', ') || '—'}
                   </div>
                 </TableCell>
                 <TableCell><Button variant="ghost" size="sm" onClick={() => {
                     setEditingStaff(s);
                     setIsTeaching(s.role !== 'teacher' && nonTeachingRoles.includes(s.role || '') ? false : true);
-                    setNewStaff({...s, salary: s.basic_salary});
+                    setNewStaff({...s, salary: s.basic_salary, duties: data.duties.filter(d => d.staff_id === s.id).map(d => d.duty).join(', ')});
                     setIsAdding(true);
                 }}>Edit</Button></TableCell>
               </TableRow>
