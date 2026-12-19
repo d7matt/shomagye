@@ -1,12 +1,27 @@
 import { Suspense } from "react";
 import { AttendanceClient } from "@/components/attendance-client";
+import { createClient } from "@/lib/supabase/server";
+
+async function AttendanceContent() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: profile } = await supabase.from("profiles").select("school_id").eq("id", user?.id || "").single() as { data: { school_id?: string | null } | null };
+  
+  const students = profile?.school_id ? (await supabase
+    .from("students")
+    .select("id, full_name, class_name")
+    .eq("school_id", profile.school_id)
+    .eq("is_active", true)).data : [];
+
+  return <AttendanceClient initialStudents={students as Array<{ id: string; full_name?: string; first_name?: string; last_name?: string; class_name?: string | null; [key: string]: unknown }> || []} />;
+}
 
 export default function AttendancePage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Attendance</h1>
-      <Suspense fallback={<div>Loading attendance data...</div>}>
-        <AttendanceClient />
+      <Suspense fallback={<div>Loading attendance...</div>}>
+        <AttendanceContent />
       </Suspense>
     </div>
   );

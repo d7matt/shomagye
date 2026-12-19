@@ -37,7 +37,7 @@ export function StaffClient() {
       const [staff, duties, profile] = await Promise.all([
         supabase.from("staff_members").select("*"),
         supabase.from("staff_duties").select("*"),
-        user ? supabase.from("profiles").select("role").eq("id", user.id).single() : { data: null }
+        user ? supabase.from("profiles").select("role, school_id").eq("id", user.id).single() : { data: null }
       ]);
 
       setData({
@@ -51,7 +51,7 @@ export function StaffClient() {
 
   if (!data) return <div>Loading...</div>;
 
-  const canManage = ['Director', 'Headteacher'].includes(data.currentUserRole || '');
+  const canManage = ['director', 'headteacher'].includes((data.currentUserRole || '').toLowerCase());
 
   return (
     <div className="space-y-6">

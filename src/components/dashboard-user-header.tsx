@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
-import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 
 export async function DashboardUserHeader() {
   await connection();
@@ -15,7 +16,7 @@ export async function DashboardUserHeader() {
   const initials = typedProfile.full_name?.split(' ').map((n: string) => n[0]).join('').toUpperCase() || 'U';
 
   return (
-    <div className="flex items-center gap-2 pr-4">
+    <Link href="/profile" className="flex items-center gap-2 pr-4 hover:opacity-80 transition-opacity">
       <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-semibold text-primary overflow-hidden">
         {typedProfile.avatar_url ? <img src={typedProfile.avatar_url} alt="Profile" className="h-full w-full rounded-full object-cover" /> : initials}
       </div>
@@ -24,7 +25,7 @@ export async function DashboardUserHeader() {
         <span className="text-muted-foreground">{user.email}</span>
       </div>
       <Badge variant="secondary">{typedProfile.role || 'User'}</Badge>
-    </div>
+    </Link>
   );
 }
 

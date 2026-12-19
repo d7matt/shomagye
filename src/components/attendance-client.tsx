@@ -5,8 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
 
-export function AttendanceClient() {
+export function AttendanceClient({ initialStudents }: { initialStudents: Array<{ id: string; full_name?: string; first_name?: string; last_name?: string; class_name?: string | null; [key: string]: unknown }> }) {
   const [tab, setTab] = useState<"roll-call" | "staff" | "gate-pass">("roll-call");
+  const [selectedClass, setSelectedClass] = useState<string>("all");
+
+  const classes = Array.from(new Set(initialStudents.map(s => s.class_name).filter((c): c is string => Boolean(c))));
+  const filteredStudents = selectedClass === "all" 
+    ? initialStudents 
+    : initialStudents.filter(s => s.class_name === selectedClass);
 
   return (
     <div className="space-y-6">
@@ -20,7 +26,14 @@ export function AttendanceClient() {
         <div className="space-y-4">
           <div className="flex justify-between items-center bg-muted/30 p-4 rounded-lg border">
              <div className="flex gap-2">
-               <select className="border rounded p-2 text-sm"><option>Select Class</option></select>
+               <select 
+                 className="border rounded p-2 text-sm" 
+                 value={selectedClass}
+                 onChange={(e) => setSelectedClass(e.target.value)}
+               >
+                 <option value="all">All Classes</option>
+                 {classes.map(c => <option key={c} value={c}>{c}</option>)}
+               </select>
              </div>
              <div className="flex gap-2">
                <Button variant="outline">Mark All Present</Button>
@@ -36,7 +49,17 @@ export function AttendanceClient() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              <TableRow><TableCell colSpan={3} className="text-center italic">Select class to begin roll-call.</TableCell></TableRow>
+              {filteredStudents.length === 0 ? (
+                <TableRow><TableCell colSpan={3} className="text-center italic">No students found.</TableCell></TableRow>
+              ) : (
+                filteredStudents.map(s => (
+                  <TableRow key={s.id}>
+                    <TableCell>{s.full_name}</TableCell>
+                    <TableCell>...</TableCell>
+                    <TableCell>...</TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </div>
