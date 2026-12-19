@@ -312,18 +312,20 @@ export default function FeeManagementClient({ feeStructures, students }: { feeSt
                     <Button variant="outline" size="sm" onClick={toggleAllStudents} className="mb-2" disabled={filteredStudents.length === 0}>
                         {selectedStudentIds.size === filteredStudents.length && filteredStudents.length > 0 ? "Deselect All" : "Select All Filtered"}
                     </Button>
-                    <div className="border rounded-md max-h-60 overflow-auto">
-                        {filteredStudents.length > 0 ? (
-                            filteredStudents.map(s => (
-                                <div key={s.id} className="flex items-center gap-2 p-2 border-b last:border-b-0">
-                                    <input type="checkbox" checked={selectedStudentIds.has(s.id)} onChange={() => toggleStudent(s.id)} />
-                                    <span>{s.full_name} ({s.admission_number})</span>
+	                    <div className="border rounded-md max-h-60 overflow-auto">
+	                        {filteredStudents.length > 0 ? (
+	                            filteredStudents.map(s => (
+	                                <div key={s.id} className="flex items-center gap-2 p-2 border-b last:border-b-0">
+	                                    <input type="checkbox" checked={selectedStudentIds.has(s.id)} onChange={() => toggleStudent(s.id)} />
+	                                    <span>{s.full_name} ({s.admission_number})</span>
+	                                </div>
+	                            ))
+	                        ) : (
+	                            <div className="p-4 text-center text-muted-foreground">
+                                    {students.length === 0 ? "0 school students loaded." : "No students match your filter."}
                                 </div>
-                            ))
-                        ) : (
-                            <div className="p-4 text-center text-muted-foreground">No students found.</div>
-                        )}
-                    </div>
+	                        )}
+	                    </div>
                 </CardContent>
                 <div className="p-4 border-t flex justify-end gap-2">
                     <Button variant="outline" onClick={() => setBillingStructure(null)}>Cancel</Button>

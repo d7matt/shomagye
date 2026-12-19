@@ -115,7 +115,7 @@ export async function updateStudent(id: string, data: {
         data.guardian_phone = cleanedPhone;
     }
 
-    const updatePayload: any = { ...data };
+    const updatePayload: Record<string, unknown> = { ...data };
     if (updatePayload.admission_number) {
         updatePayload.admission_no = updatePayload.admission_number;
         delete updatePayload.admission_number;
@@ -351,7 +351,7 @@ export async function getStudents() {
 
     const { data, error } = await supabase
       .from("students")
-      .select("id, full_name, admission_no, is_active")
+      .select("id, full_name, admission_no")
       .eq("school_id", actor.school_id);
 
     if (error) {
@@ -359,26 +359,18 @@ export async function getStudents() {
         code: error.code,
         message: error.message,
         details: error.details,
-        hint: error.hint
+        hint: error.hint,
+        schoolId: actor.school_id
       });
       return [];
     }
-    
-    // Debugging: Log if we have students but they're inactive
-    if (data && data.length > 0) {
-        const activeCount = data.filter(s => s.is_active).length;
-        if (activeCount === 0) {
-            console.warn("All students are inactive:", data.length);
-        }
-    }
 
-    return (data || [])
-      .filter((s) => s.is_active === true || s.is_active === null)
-      .map((s: Record<string, unknown>) => ({
+    console.log(`Successfully fetched ${data?.length || 0} students from server.`);
+
+    return (data || []).map((s: Record<string, unknown>) => ({
       id: String(s.id),
       full_name: String(s.full_name || "Unknown"),
-      admission_number: String(s.admission_no || "N/A"),
-      is_active: Boolean(s.is_active)
+      admission_number: String(s.admission_no || "N/A")
     }));
   } catch {
     return [];
