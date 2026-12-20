@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -8,10 +8,11 @@ import { useAuthRole } from "@/hooks/use-auth-role";
 export function DashboardNav() {
   const pathname = usePathname();
   const role = useAuthRole();
-  
+
   const allLinks = [
     { href: "/dashboard", label: "Dashboard" },
     { href: "/students", label: "Students" },
+    { href: "/academics", label: "Academics" },
     { href: "/attendance", label: "Attendance" },
     { href: "/staff", label: "Staff" },
     { href: "/bursar/payments", label: "Bursar" },
