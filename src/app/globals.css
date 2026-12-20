@@ -141,3 +141,16 @@
     margin: 12mm;
   }
 }
+
+@keyframes shomagye-marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+.animate-shomagye-marquee {
+  display: flex;
+  width: max-content;
+  animation: shomagye-marquee 28s linear infinite;
+}
+.animate-shomagye-marquee:hover {
+  animation-play-state: paused;
+}
