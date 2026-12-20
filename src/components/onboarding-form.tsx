@@ -4,7 +4,6 @@ import { useActionState } from "react";
 import { completeSchoolOnboarding } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 export function OnboardingForm({ defaultEmail }: { defaultEmail?: string }) {
   const [state, action, isPending] = useActionState(completeSchoolOnboarding, null);
@@ -18,7 +17,9 @@ export function OnboardingForm({ defaultEmail }: { defaultEmail?: string }) {
       )}
 
       <div className="space-y-1.5">
-        <Label htmlFor="schoolName">School Name *</Label>
+        <label htmlFor="schoolName" className="text-sm font-medium leading-none">
+          School Name *
+        </label>
         <Input
           id="schoolName"
           name="schoolName"
@@ -29,7 +30,9 @@ export function OnboardingForm({ defaultEmail }: { defaultEmail?: string }) {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="schoolCode">School Code (Optional)</Label>
+          <label htmlFor="schoolCode" className="text-sm font-medium leading-none">
+            School Code (Optional)
+          </label>
           <Input
             id="schoolCode"
             name="schoolCode"
@@ -38,7 +41,9 @@ export function OnboardingForm({ defaultEmail }: { defaultEmail?: string }) {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="region">Region</Label>
+          <label htmlFor="region" className="text-sm font-medium leading-none">
+            Region
+          </label>
           <select
             id="region"
             name="region"
@@ -55,7 +60,9 @@ export function OnboardingForm({ defaultEmail }: { defaultEmail?: string }) {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="district">District</Label>
+          <label htmlFor="district" className="text-sm font-medium leading-none">
+            District
+          </label>
           <Input
             id="district"
             name="district"
@@ -65,7 +72,9 @@ export function OnboardingForm({ defaultEmail }: { defaultEmail?: string }) {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="phone">Director Phone (Uganda)</Label>
+          <label htmlFor="phone" className="text-sm font-medium leading-none">
+            Director Phone (Uganda)
+          </label>
           <Input
             id="phone"
             name="phone"
@@ -75,7 +84,9 @@ export function OnboardingForm({ defaultEmail }: { defaultEmail?: string }) {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="fullName">Director Full Name *</Label>
+        <label htmlFor="fullName" className="text-sm font-medium leading-none">
+          Director Full Name *
+        </label>
         <Input
           id="fullName"
           name="fullName"
