@@ -251,7 +251,7 @@ export function LandingPageClient() {
 
           {/* Interactive Live Command Preview Card */}
           <div className="lg:col-span-5">
-            <Card className="rounded-3xl shadow-xl border-stone-200 bg-white overflow-hidden">
+            <Card className="py-0 rounded-3xl shadow-xl border-stone-200 bg-white overflow-hidden">
               <CardHeader className="border-b border-stone-100 bg-[#064E3B] text-white pb-3.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wider text-emerald-100">
@@ -633,7 +633,7 @@ export function LandingPageClient() {
                 <Button
                   size="lg"
                   variant="outline"
-                  className="rounded-xl border-white/30 text-white hover:bg-white/10"
+                  className="rounded-xl bg-transparent border-white/40 text-white hover:bg-white/15 hover:text-white"
                 >
                   Chat on WhatsApp
                 </Button>
@@ -654,3 +654,4 @@ export function LandingPageClient() {
     </div>
   );
 }
+
