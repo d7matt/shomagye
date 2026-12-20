@@ -18,6 +18,7 @@ export function DashboardNav() {
     { href: "/bursar/payments", label: "Bursar" },
     { href: "/fees", label: "Fees" },
     { href: "/accountant", label: "Accountant", roles: ["director", "headteacher", "bursar", "accountant"] },
+    { href: "/inventory", label: "Store & Parents" },
   ];
 
   const links = allLinks.filter(l => !l.roles || (role && l.roles.includes(role)));
