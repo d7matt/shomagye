@@ -5,6 +5,61 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { gradePrimaryScore, computeLowerSecondaryCBC } from "@/lib/uganda-grading";
 
+interface TokenRecord {
+  school_id: string;
+  student_id: string;
+  is_active: boolean;
+}
+
+interface StudentProfile {
+  id: string;
+  admission_number: string;
+  full_name: string;
+  class_name: string | null;
+  stream: string | null;
+  residency: string;
+  guardian_name: string | null;
+}
+
+interface InvoiceRecord {
+  id: string;
+  term_label: string;
+  amount_ugx: number;
+  discount_ugx: number;
+  amount_paid_ugx: number;
+  balance_ugx: number;
+  status: string;
+}
+
+interface AttendanceRecord {
+  attendance_date: string;
+  status: string;
+}
+
+interface SettingsRecord {
+  min_fee_clearance_pct: number;
+  lock_unpaid_report_cards: boolean;
+  next_term_begins: string | null;
+  headteacher_name: string | null;
+}
+
+interface SubjectRecord {
+  id: string;
+  code: string;
+  name: string;
+  level: string;
+}
+
+interface AssessmentRecord {
+  id: string;
+  subject_id: string;
+  aoi_1: number | null;
+  aoi_2: number | null;
+  aoi_3: number | null;
+  eot_score: number | null;
+  teacher_remark: string | null;
+}
+
 export default async function ParentMagicLinkPage({
   params,
 }: {
@@ -14,16 +69,17 @@ export default async function ParentMagicLinkPage({
   const { token } = await params;
   const admin = createAdminClient();
 
-  const { data: tokenRecord } = await admin
+  const { data: rawToken } = await admin
     .from("parent_portal_tokens")
     .select("school_id, student_id, is_active")
     .eq("token", token)
     .eq("is_active", true)
     .maybeSingle();
 
+  const tokenRecord = rawToken as TokenRecord | null;
   if (!tokenRecord) notFound();
 
-  const [{ data: school }, { data: student }, { data: invoices }, { data: attendance }, { data: settings }, { data: subjects }, { data: assessments }] =
+  const [schoolRes, studentRes, invoicesRes, attendanceRes, settingsRes, subjectsRes, assessmentsRes] =
     await Promise.all([
       admin.from("schools").select("name").eq("id", tokenRecord.school_id).single(),
       admin
@@ -51,9 +107,17 @@ export default async function ParentMagicLinkPage({
       admin.from("academic_assessments").select("*").eq("student_id", tokenRecord.student_id),
     ]);
 
+  const school = schoolRes.data as { name?: string } | null;
+  const student = studentRes.data as StudentProfile | null;
+  const invoices = (invoicesRes.data as InvoiceRecord[] | null) || [];
+  const attendance = (attendanceRes.data as AttendanceRecord[] | null) || [];
+  const settings = settingsRes.data as SettingsRecord | null;
+  const subjects = (subjectsRes.data as SubjectRecord[] | null) || [];
+  const assessments = (assessmentsRes.data as AssessmentRecord[] | null) || [];
+
   if (!student) notFound();
 
-  const latestInvoice = invoices?.[0];
+  const latestInvoice = invoices[0];
   const netBilled = latestInvoice
     ? Math.max(0, Number(latestInvoice.amount_ugx) - Number(latestInvoice.discount_ugx || 0))
     : 0;
@@ -61,7 +125,7 @@ export default async function ParentMagicLinkPage({
   const balance = latestInvoice ? Number(latestInvoice.balance_ugx || 0) : 0;
   const clearancePct = netBilled === 0 ? 100 : Math.round((paid / netBilled) * 100);
 
-  const minPct = settings?.min_fee_clearance_pct ?? 75;
+  const minPct = Number(settings?.min_fee_clearance_pct ?? 75);
   const isReportLocked = (settings?.lock_unpaid_report_cards ?? true) && clearancePct < minPct;
 
   return (
@@ -112,7 +176,7 @@ export default async function ParentMagicLinkPage({
             <CardTitle className="text-base">School Fees Statement</CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto">
-            {!invoices || invoices.length === 0 ? (
+            {invoices.length === 0 ? (
               <p className="text-sm text-muted-foreground">No fee invoices posted yet.</p>
             ) : (
               <table className="w-full text-sm border-collapse">
@@ -157,7 +221,7 @@ export default async function ParentMagicLinkPage({
                   <strong>USh {balance.toLocaleString()}</strong>).
                 </p>
               </div>
-            ) : !assessments || assessments.length === 0 ? (
+            ) : assessments.length === 0 ? (
               <p className="text-sm text-muted-foreground">Termly assessment results have not been published yet.</p>
             ) : (
               <div className="overflow-x-auto">
@@ -172,7 +236,7 @@ export default async function ParentMagicLinkPage({
                   </thead>
                   <tbody>
                     {assessments.map((a) => {
-                      const sub = subjects?.find((s) => s.id === a.subject_id);
+                      const sub = subjects.find((s) => s.id === a.subject_id);
                       const isCbc = sub?.level === "lower_secondary_cbc";
                       const cbc = computeLowerSecondaryCBC({
                         aoi1: a.aoi_1,
@@ -207,7 +271,7 @@ export default async function ParentMagicLinkPage({
             <CardTitle className="text-base">Recent Campus Attendance</CardTitle>
           </CardHeader>
           <CardContent>
-            {!attendance || attendance.length === 0 ? (
+            {attendance.length === 0 ? (
               <p className="text-sm text-muted-foreground">No daily roll-call records logged yet.</p>
             ) : (
               <div className="flex flex-wrap gap-2">
