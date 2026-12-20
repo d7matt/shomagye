@@ -1,4 +1,4 @@
-import { createServerClient } from "@supabase/ssr";
+﻿import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -33,26 +33,32 @@ export async function proxy(request: NextRequest) {
   const user = await supabase.auth.getUser();
   const url = request.nextUrl.clone();
 
-  const isAuthRoute = 
-    url.pathname.startsWith("/login") || 
-    url.pathname.startsWith("/auth") || 
-    url.pathname.startsWith("/signup") || 
-    url.pathname.startsWith("/forgot-password") || 
+  const isPublicPage =
+    url.pathname === "/" ||
+    url.pathname.startsWith("/parent/");
+
+  const isAuthRoute =
+    url.pathname.startsWith("/login") ||
+    url.pathname.startsWith("/auth") ||
+    url.pathname.startsWith("/signup") ||
+    url.pathname.startsWith("/forgot-password") ||
     url.pathname.startsWith("/reset-password");
+
   const isPublicApi = url.pathname.startsWith("/api/webhooks");
 
   // If authenticated and trying to access login/signup, redirect to dashboard
   if (
-    user.data.user && 
+    user.data.user &&
     (url.pathname.startsWith("/login") || url.pathname.startsWith("/signup"))
   ) {
     url.pathname = "/dashboard";
     return NextResponse.redirect(url);
   }
 
-  // If unauthenticated and not already on the login page or public API
+  // If unauthenticated and not on a public route, auth route, or public webhook
   if (
     !user.data.user &&
+    !isPublicPage &&
     !isAuthRoute &&
     !isPublicApi
   ) {

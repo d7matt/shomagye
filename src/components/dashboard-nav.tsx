@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "cn";
 import { useAuthRole } from "@/hooks/use-auth-role";
+import { canAccessRoute, isUserRole } from "@/lib/auth/roles";
 
 export function DashboardNav() {
   const pathname = usePathname();
@@ -19,11 +20,14 @@ export function DashboardNav() {
     { href: "/staff", label: "Staff" },
     { href: "/bursar/payments", label: "Bursar" },
     { href: "/fees", label: "Fees" },
-    { href: "/accountant", label: "Accountant", roles: ["director", "headteacher", "bursar", "accountant"] },
+    { href: "/accountant", label: "Accountant" },
     { href: "/inventory", label: "Store & Parents" },
   ];
 
-  const links = allLinks.filter((l) => !l.roles || (role && l.roles.includes(role)));
+  const links = allLinks.filter((l) => {
+    if (!role || !isUserRole(role)) return l.href === "/dashboard";
+    return canAccessRoute(role, l.href);
+  });
 
   return (
     <>
