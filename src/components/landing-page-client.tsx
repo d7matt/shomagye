@@ -88,9 +88,7 @@ export function LandingPageClient() {
     );
   }
 
-  const whatsappPilotUrl = `https://wa.me{encodeURIComponent(
-    `Hello Daniel, I would like to book a Free 1-Term Pilot & demo of Shomagye for our school (~${pupils} students).`
-  )}`;
+  const whatsappPilotUrl = ["https://wa.me", "256762900282?text=" + encodeURIComponent(`Hello Daniel, I would like to book a Free 1-Term Pilot & demo of Shomagye for our school (~${pupils} students).`)].join("/");
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -512,4 +510,5 @@ export function LandingPageClient() {
     </div>
   );
 }
+
 
