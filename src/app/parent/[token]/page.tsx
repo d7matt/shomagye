@@ -1,8 +1,10 @@
-﻿import { notFound } from "next/navigation";
+﻿import { Suspense } from "react";
+import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { gradePrimaryScore, computeLowerSecondaryCBC } from "@/lib/uganda-grading";
 
 interface TokenRecord {
@@ -60,7 +62,7 @@ interface AssessmentRecord {
   teacher_remark: string | null;
 }
 
-export default async function ParentMagicLinkPage({
+async function ParentPortalContent({
   params,
 }: {
   params: Promise<{ token: string }>;
@@ -129,162 +131,182 @@ export default async function ParentMagicLinkPage({
   const isReportLocked = (settings?.lock_unpaid_report_cards ?? true) && clearancePct < minPct;
 
   return (
-    <div className="min-h-screen bg-muted/30 py-8 px-4">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Shomagye Parent Portal
-            </p>
-            <h1 className="text-2xl font-bold">{school?.name || "Partner School"}</h1>
-          </div>
-          <Badge variant="secondary">Connected Parent View</Badge>
+    <div className="max-w-3xl mx-auto space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Shomagye Parent Portal
+          </p>
+          <h1 className="text-2xl font-bold">{school?.name || "Partner School"}</h1>
         </div>
+        <Badge variant="secondary">Connected Parent View</Badge>
+      </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">
-              {student.full_name} ({student.admission_number})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-            <div>
-              <div className="text-muted-foreground text-xs">Class</div>
-              <div className="font-semibold">
-                {student.class_name || "-"} {student.stream || ""}
-              </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">
+            {student.full_name} ({student.admission_number})
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+          <div>
+            <div className="text-muted-foreground text-xs">Class</div>
+            <div className="font-semibold">
+              {student.class_name || "-"} {student.stream || ""}
             </div>
-            <div>
-              <div className="text-muted-foreground text-xs">Section</div>
-              <div className="font-semibold capitalize">{student.residency}</div>
+          </div>
+          <div>
+            <div className="text-muted-foreground text-xs">Section</div>
+            <div className="font-semibold capitalize">{student.residency}</div>
+          </div>
+          <div>
+            <div className="text-muted-foreground text-xs">Term Fees Paid</div>
+            <div className="font-semibold text-emerald-700">
+              USh {paid.toLocaleString()} ({clearancePct}%)
             </div>
-            <div>
-              <div className="text-muted-foreground text-xs">Term Fees Paid</div>
-              <div className="font-semibold text-emerald-700">
-                USh {paid.toLocaleString()} ({clearancePct}%)
-              </div>
-            </div>
-            <div>
-              <div className="text-muted-foreground text-xs">Outstanding Balance</div>
-              <div className="font-semibold text-amber-700">USh {balance.toLocaleString()}</div>
-            </div>
-          </CardContent>
-        </Card>
+          </div>
+          <div>
+            <div className="text-muted-foreground text-xs">Outstanding Balance</div>
+            <div className="font-semibold text-amber-700">USh {balance.toLocaleString()}</div>
+          </div>
+        </CardContent>
+      </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">School Fees Statement</CardTitle>
-          </CardHeader>
-          <CardContent className="overflow-x-auto">
-            {invoices.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No fee invoices posted yet.</p>
-            ) : (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">School Fees Statement</CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          {invoices.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No fee invoices posted yet.</p>
+          ) : (
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="border-b text-left text-muted-foreground">
+                  <th className="py-2">Term</th>
+                  <th className="py-2">Billed</th>
+                  <th className="py-2">Paid</th>
+                  <th className="py-2">Balance</th>
+                  <th className="py-2">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {invoices.map((inv) => (
+                  <tr key={inv.id} className="border-b">
+                    <td className="py-2 font-medium">{inv.term_label}</td>
+                    <td className="py-2">USh {Number(inv.amount_ugx).toLocaleString()}</td>
+                    <td className="py-2">USh {Number(inv.amount_paid_ugx).toLocaleString()}</td>
+                    <td className="py-2 font-semibold">USh {Number(inv.balance_ugx).toLocaleString()}</td>
+                    <td className="py-2 capitalize">
+                      <Badge variant={inv.status === "paid" ? "secondary" : "outline"}>{inv.status}</Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Termly Academic Report Card</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isReportLocked ? (
+            <div className="p-4 rounded-md border border-dashed border-amber-500/60 bg-amber-50/40 text-sm space-y-1">
+              <div className="font-semibold">Report Card Locked Pending Fee Clearance</div>
+              <p className="text-muted-foreground">
+                The school requires at least <strong>{minPct}%</strong> of term fees cleared to view academic
+                results. Current clearance: <strong>{clearancePct}%</strong> (Balance:{" "}
+                <strong>USh {balance.toLocaleString()}</strong>).
+              </p>
+            </div>
+          ) : assessments.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Termly assessment results have not been published yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="border-b text-left text-muted-foreground">
-                    <th className="py-2">Term</th>
-                    <th className="py-2">Billed</th>
-                    <th className="py-2">Paid</th>
-                    <th className="py-2">Balance</th>
-                    <th className="py-2">Status</th>
+                    <th className="py-2">Subject</th>
+                    <th className="py-2">Score / CBC Summary</th>
+                    <th className="py-2">Grade</th>
+                    <th className="py-2">Remark</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {invoices.map((inv) => (
-                    <tr key={inv.id} className="border-b">
-                      <td className="py-2 font-medium">{inv.term_label}</td>
-                      <td className="py-2">USh {Number(inv.amount_ugx).toLocaleString()}</td>
-                      <td className="py-2">USh {Number(inv.amount_paid_ugx).toLocaleString()}</td>
-                      <td className="py-2 font-semibold">USh {Number(inv.balance_ugx).toLocaleString()}</td>
-                      <td className="py-2 capitalize">
-                        <Badge variant={inv.status === "paid" ? "secondary" : "outline"}>{inv.status}</Badge>
-                      </td>
-                    </tr>
-                  ))}
+                  {assessments.map((a) => {
+                    const sub = subjects.find((s) => s.id === a.subject_id);
+                    const isCbc = sub?.level === "lower_secondary_cbc";
+                    const cbc = computeLowerSecondaryCBC({
+                      aoi1: a.aoi_1,
+                      aoi2: a.aoi_2,
+                      aoi3: a.aoi_3,
+                      eotScore: a.eot_score,
+                    });
+                    const prim = a.eot_score !== null ? gradePrimaryScore(Number(a.eot_score)) : null;
+
+                    return (
+                      <tr key={a.id} className="border-b">
+                        <td className="py-2 font-medium">{sub?.name || "Subject"}</td>
+                        <td className="py-2">
+                          {isCbc
+                            ? `AOI Avg: ${cbc.aoiAvg} (${cbc.descriptor}) • Total: ${cbc.total100}%`
+                            : `EOT: ${a.eot_score ?? "-"}%`}
+                        </td>
+                        <td className="py-2 font-bold">{isCbc ? cbc.finalGrade : prim?.grade || "-"}</td>
+                        <td className="py-2">{a.teacher_remark || prim?.remark || "-"}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
-            )}
-          </CardContent>
-        </Card>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Termly Academic Report Card</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {isReportLocked ? (
-              <div className="p-4 rounded-md border border-dashed border-amber-500/60 bg-amber-50/40 text-sm space-y-1">
-                <div className="font-semibold">Report Card Locked Pending Fee Clearance</div>
-                <p className="text-muted-foreground">
-                  The school requires at least <strong>{minPct}%</strong> of term fees cleared to view academic
-                  results. Current clearance: <strong>{clearancePct}%</strong> (Balance:{" "}
-                  <strong>USh {balance.toLocaleString()}</strong>).
-                </p>
-              </div>
-            ) : assessments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Termly assessment results have not been published yet.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm border-collapse">
-                  <thead>
-                    <tr className="border-b text-left text-muted-foreground">
-                      <th className="py-2">Subject</th>
-                      <th className="py-2">Score / CBC Summary</th>
-                      <th className="py-2">Grade</th>
-                      <th className="py-2">Remark</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {assessments.map((a) => {
-                      const sub = subjects.find((s) => s.id === a.subject_id);
-                      const isCbc = sub?.level === "lower_secondary_cbc";
-                      const cbc = computeLowerSecondaryCBC({
-                        aoi1: a.aoi_1,
-                        aoi2: a.aoi_2,
-                        aoi3: a.aoi_3,
-                        eotScore: a.eot_score,
-                      });
-                      const prim = a.eot_score !== null ? gradePrimaryScore(Number(a.eot_score)) : null;
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Recent Campus Attendance</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {attendance.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No daily roll-call records logged yet.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {attendance.map((att) => (
+                <Badge key={att.attendance_date} variant={att.status === "present" ? "secondary" : "destructive"}>
+                  {att.attendance_date}: {att.status}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
 
-                      return (
-                        <tr key={a.id} className="border-b">
-                          <td className="py-2 font-medium">{sub?.name || "Subject"}</td>
-                          <td className="py-2">
-                            {isCbc
-                              ? `AOI Avg: ${cbc.aoiAvg} (${cbc.descriptor}) • Total: ${cbc.total100}%`
-                              : `EOT: ${a.eot_score ?? "-"}%`}
-                          </td>
-                          <td className="py-2 font-bold">{isCbc ? cbc.finalGrade : prim?.grade || "-"}</td>
-                          <td className="py-2">{a.teacher_remark || prim?.remark || "-"}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Recent Campus Attendance</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {attendance.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No daily roll-call records logged yet.</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {attendance.map((att) => (
-                  <Badge key={att.attendance_date} variant={att.status === "present" ? "secondary" : "destructive"}>
-                    {att.attendance_date}: {att.status}
-                  </Badge>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+export default function ParentMagicLinkPage({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}) {
+  return (
+    <div className="min-h-screen bg-muted/30 py-8 px-4">
+      <Suspense
+        fallback={
+          <div className="max-w-3xl mx-auto space-y-6">
+            <Skeleton className="h-16" />
+            <Skeleton className="h-40" />
+            <Skeleton className="h-64" />
+          </div>
+        }
+      >
+        <ParentPortalContent params={params} />
+      </Suspense>
     </div>
   );
 }
