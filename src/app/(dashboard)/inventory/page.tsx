@@ -27,7 +27,10 @@ async function InventoryContent() {
     supabase.from("parent_portal_tokens").select("student_id, token").eq("is_active", true),
   ]);
 
-  const tokenMap = new Map((tokenRows || []).map((t: { student_id: string; token: string }) => [t.student_id, t.token]));
+  const tokenMap = new Map(
+    (tokenRows || []).map((t: Record<string, unknown>) => [String(t.student_id), String(t.token)])
+  );
+
   const mergedStudents = (students || []).map((s: Record<string, unknown>) => ({
     id: String(s.id),
     admission_number: String(s.admission_number),
