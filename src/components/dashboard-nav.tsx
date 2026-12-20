@@ -3,17 +3,23 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "cn";
+import { useAuthRole } from "@/hooks/use-auth-role";
 
 export function DashboardNav() {
   const pathname = usePathname();
-  const links = [
+  const role = useAuthRole();
+  
+  const allLinks = [
     { href: "/dashboard", label: "Dashboard" },
     { href: "/students", label: "Students" },
     { href: "/attendance", label: "Attendance" },
     { href: "/staff", label: "Staff" },
     { href: "/bursar/payments", label: "Bursar" },
     { href: "/fees", label: "Fees" },
+    { href: "/accountant", label: "Accountant", roles: ["director", "headteacher", "bursar", "accountant"] },
   ];
+
+  const links = allLinks.filter(l => !l.roles || (role && l.roles.includes(role)));
 
   return (
     <nav className="flex items-center gap-1 overflow-x-auto pb-2 -mb-2 min-w-0">

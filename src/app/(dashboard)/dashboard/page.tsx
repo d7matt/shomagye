@@ -4,11 +4,26 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { connection } from "next/server";
 import { formatUGX } from "@/lib/formatters";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DashboardPendingApprovalsBanner } from "@/components/dashboard-pending-approvals-banner";
+import { createClient } from "@/lib/supabase/server";
 import { CampusPulseSection } from "@/components/campus-pulse-section";
+import type { Procurement } from "@/types/procurement";
 
 async function DashboardOverview() {
   await connection();
-  const data = await getPaymentsOverviewData();
+  const [data, supabase] = await Promise.all([getPaymentsOverviewData(), createClient()]);
+  
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: profile } = await supabase.from("profiles").select("school_id, role").eq("id", user?.id || "").single();
+  const typedProfile = profile as { school_id?: string; role?: string } | null;
+  const schoolId = typedProfile?.school_id;
+  const userRole = typedProfile?.role || "";
+
+  let pendingProcs: Procurement[] = [];
+  if (schoolId) {
+    const { data: procs } = await supabase.from("procurements").select("*").eq("school_id", schoolId).eq("status", "pending_approval");
+    pendingProcs = (procs as unknown) as Procurement[];
+  }
 
   if (data.error) {
     return (
@@ -19,7 +34,9 @@ async function DashboardOverview() {
   }
 
   return (
-    <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="space-y-6">
+      <DashboardPendingApprovalsBanner initialProcurements={pendingProcs} userRole={userRole} />
+      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
       <Card className="min-w-0">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Collected</CardTitle>
@@ -53,6 +70,7 @@ async function DashboardOverview() {
           <p className="text-lg font-medium truncate">{formatUGX(data.openInvoicesBalance)} <span className="text-muted-foreground text-sm font-normal">outstanding</span></p>
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }
