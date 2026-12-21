@@ -1,10 +1,11 @@
-﻿"use client";
+"use client";
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { signOut } from "@/actions/auth";
 import { Badge } from "@/components/ui/badge";
 
+import Image from "next/image";
 export function UserProfileDropdown({
   fullName,
   email,
@@ -50,7 +51,7 @@ export function UserProfileDropdown({
       >
         <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-semibold text-primary overflow-hidden shrink-0">
           {avatarUrl ? (
-            <img src={avatarUrl} alt={fullName} className="h-full w-full object-cover" />
+            <Image src={avatarUrl} alt={fullName} width={28} height={28} unoptimized className="h-full w-full object-cover" />
           ) : (
             initials
           )}
