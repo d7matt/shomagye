@@ -21,7 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-
+
 export default function SchoolpayImportPage() {
   const [unmatched, setUnmatched] = useState<UnmatchedTransactionItem[]>([]);
   const [students, setStudents] = useState<StudentOption[]>([]);
@@ -96,7 +96,7 @@ export default function SchoolpayImportPage() {
 
   return (
     <div className="space-y-6 p-6">
-      <div>
+<div>
         <h1 className="text-2xl font-semibold tracking-tight">SchoolPay Import &amp; Reconciliation</h1>
         <p className="text-sm text-muted-foreground">
           Upload SchoolPay CSV exports and manually reconcile unmatched student payments.
@@ -185,7 +185,7 @@ export default function SchoolpayImportPage() {
                     <TableCell className="font-mono text-xs">{tx.schoolpay_receipt_no}</TableCell>
                     <TableCell>{tx.student_payment_code}</TableCell>
                     <TableCell>{Number(tx.amount_ugx).toLocaleString()}</TableCell>
-                    <TableCell>{tx.payment_channel ?? "—"}</TableCell>
+                    <TableCell>{tx.payment_channel ?? "â€”"}</TableCell>
                     <TableCell>{new Date(tx.paid_at).toLocaleDateString()}</TableCell>
                     <TableCell>
                       <Badge variant="secondary">unmatched</Badge>
@@ -229,3 +229,6 @@ export default function SchoolpayImportPage() {
     </div>
   );
 }
+
+
+

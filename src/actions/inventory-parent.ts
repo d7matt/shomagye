@@ -1,8 +1,9 @@
-﻿"use server";
+"use server";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
+import { assertRole } from "@/lib/auth/guards";
 async function getSchoolContext() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -26,6 +27,7 @@ export async function addStoreItemAction(payload: {
   reorderLevel: number;
   unitCostUgx: number;
 }) {
+  await assertRole(["super_admin", "director", "headteacher", "accountant", "procurement"]);
   const { supabase, schoolId } = await getSchoolContext();
   const { error } = await supabase.from("store_items").insert({
     school_id: schoolId,
@@ -47,6 +49,7 @@ export async function recordStoreMovementAction(payload: {
   issuedToOrSource: string;
   notes?: string;
 }) {
+  await assertRole(["super_admin", "director", "headteacher", "accountant", "procurement"]);
   const { supabase, schoolId } = await getSchoolContext();
 
   const { data: item, error: fetchErr } = await supabase
@@ -87,6 +90,7 @@ export async function recordStoreMovementAction(payload: {
 }
 
 export async function generateParentLinkAction(studentId: string) {
+  await assertRole(["super_admin", "director", "headteacher", "bursar"]);
   const { supabase, schoolId } = await getSchoolContext();
 
   const { data: existing } = await supabase
@@ -108,3 +112,4 @@ export async function generateParentLinkAction(studentId: string) {
   revalidatePath("/inventory");
   return created.token as string;
 }
+

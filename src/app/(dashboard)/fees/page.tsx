@@ -6,6 +6,8 @@ import { FeesKpiStrip } from "@/components/fees-kpi-strip";
 import { getFeeStructures, getFeeInvoices } from "@/actions/fees";
 import { getStudents } from "@/actions/students";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RoleGate } from "@/components/role-gate";
+import { ROUTE_ACCESS } from "@/lib/auth/roles";
 
 async function FeesContent() {
   await connection();
@@ -21,6 +23,7 @@ async function FeesContent() {
 
   return (
     <div className="space-y-6">
+      <Suspense fallback={null}><RoleGate allowed={ROUTE_ACCESS["/fees"]} /></Suspense>
       <FeesKpiStrip
         totalStructures={feeStructures.length}
         activeStructures={activeStructures}
@@ -36,6 +39,7 @@ async function FeesContent() {
 export default function FeesPage() {
   return (
     <div className="space-y-6 p-6">
+      <Suspense fallback={null}><RoleGate allowed={ROUTE_ACCESS["/fees"]} /></Suspense>
       <h1 className="text-3xl font-bold tracking-tight">Fees Management</h1>
       <Suspense fallback={
         <div className="space-y-6">
@@ -51,3 +55,5 @@ export default function FeesPage() {
     </div>
   );
 }
+
+

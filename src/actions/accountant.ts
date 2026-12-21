@@ -1,10 +1,10 @@
-﻿"use server";
+"use server";
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import type { Wallet, SchoolExpense, NonFeeIncome } from "@/types/accountant";
 
-const ALLOWED_ROLES = ["director", "headteacher", "bursar", "accountant"];
+const ALLOWED_ROLES = ["director", "headteacher", "bursar", "accountant", "super_admin"];
 
 async function requireFinanceActor() {
   const supabase = await createClient();

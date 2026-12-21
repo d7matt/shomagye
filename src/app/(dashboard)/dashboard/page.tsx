@@ -8,6 +8,8 @@ import { DashboardPendingApprovalsBanner } from "@/components/dashboard-pending-
 import { createClient } from "@/lib/supabase/server";
 import { CampusPulseSection } from "@/components/campus-pulse-section";
 import type { Procurement } from "@/types/procurement";
+import { RoleGate } from "@/components/role-gate";
+import { ROUTE_ACCESS } from "@/lib/auth/roles";
 
 async function DashboardOverview() {
   await connection();
@@ -28,6 +30,7 @@ async function DashboardOverview() {
   if (data.error) {
     return (
       <div className="text-destructive p-4 border border-destructive rounded-md bg-destructive/5">
+      <Suspense fallback={null}><RoleGate allowed={ROUTE_ACCESS["/dashboard"]} /></Suspense>
         {data.error}
       </div>
     );
@@ -35,6 +38,7 @@ async function DashboardOverview() {
 
   return (
     <div className="space-y-6">
+      <Suspense fallback={null}><RoleGate allowed={ROUTE_ACCESS["/dashboard"]} /></Suspense>
       <DashboardPendingApprovalsBanner initialProcurements={pendingProcs} userRole={userRole} />
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
       <Card className="min-w-0">
@@ -78,6 +82,7 @@ async function DashboardOverview() {
 function DashboardSkeleton() {
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <Suspense fallback={null}><RoleGate allowed={ROUTE_ACCESS["/dashboard"]} /></Suspense>
       {[...Array(4)].map((_, i) => (
         <Card key={i}>
           <CardHeader className="pb-2"><Skeleton className="h-4 w-1/2" /></CardHeader>
@@ -91,6 +96,7 @@ function DashboardSkeleton() {
 export default function DashboardPage() {
   return (
     <div className="space-y-6">
+      <Suspense fallback={null}><RoleGate allowed={ROUTE_ACCESS["/dashboard"]} /></Suspense>
       <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
       <Suspense fallback={<DashboardSkeleton />}>
         <DashboardOverview />
@@ -99,3 +105,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+

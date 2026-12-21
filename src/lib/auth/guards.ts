@@ -1,4 +1,4 @@
-﻿import { redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
   type UserRole,
@@ -37,4 +37,31 @@ export async function requireRole(allowed: UserRole[]) {
     redirect(ROLE_HOME_ROUTE[profile.role]);
   }
   return profile;
+}
+
+export async function assertRole(allowed: UserRole[]) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    throw new Error("Unauthorized");
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id, school_id, role")
+    .eq("id", user.id)
+    .single();
+
+  if (!profile || !isUserRole(profile.role) || !allowed.includes(profile.role)) {
+    throw new Error("Forbidden");
+  }
+
+  return {
+    userId: profile.id as string,
+    schoolId: profile.school_id as string | null,
+    role: profile.role as UserRole,
+  };
 }

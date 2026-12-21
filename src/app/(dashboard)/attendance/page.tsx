@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { AttendanceClient } from "@/components/attendance-client";
 import { createClient } from "@/lib/supabase/server";
+import { RoleGate } from "@/components/role-gate";
+import { ROUTE_ACCESS } from "@/lib/auth/roles";
 
 async function AttendanceContent() {
   const supabase = await createClient();
@@ -44,6 +46,7 @@ async function AttendanceContent() {
 export default function AttendancePage() {
   return (
     <div className="space-y-6">
+      <Suspense fallback={null}><RoleGate allowed={ROUTE_ACCESS["/attendance"]} /></Suspense>
       <h1 className="text-2xl font-bold">Attendance</h1>
       <Suspense fallback={<div>Loading attendance...</div>}>
         <AttendanceContent />
@@ -51,3 +54,5 @@ export default function AttendancePage() {
     </div>
   );
 }
+
+

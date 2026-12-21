@@ -3,6 +3,8 @@ import { connection } from "next/server";
 import { getPaymentsOverviewData } from "@/actions/payments";
 import { BursarPaymentsClient } from "@/components/bursar-payments-client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RoleGate } from "@/components/role-gate";
+import { ROUTE_ACCESS } from "@/lib/auth/roles";
 
 async function BursarContent() {
   await connection();
@@ -14,6 +16,7 @@ async function BursarContent() {
 export default function BursarPage() {
   return (
     <div className="space-y-6 p-6">
+      <Suspense fallback={null}><RoleGate allowed={ROUTE_ACCESS["/bursar"]} /></Suspense>
       <h1 className="text-3xl font-bold tracking-tight">Bursar Portal</h1>
       <p className="text-muted-foreground">Bursar overview and payment management.</p>
       <Suspense fallback={
@@ -29,3 +32,5 @@ export default function BursarPage() {
     </div>
   );
 }
+
+

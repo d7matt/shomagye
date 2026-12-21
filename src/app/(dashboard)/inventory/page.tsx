@@ -1,9 +1,11 @@
-﻿import { Suspense } from "react";
+import { Suspense } from "react";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { InventoryClient } from "@/components/inventory-client";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import { RoleGate } from "@/components/role-gate";
+import { ROUTE_ACCESS } from "@/lib/auth/roles";
 async function InventoryContent() {
   await connection();
   const supabase = await createClient();
@@ -42,18 +44,22 @@ async function InventoryContent() {
   }));
 
   return (
-    <InventoryClient
+    <>
+      <Suspense fallback={null}><RoleGate allowed={ROUTE_ACCESS["/inventory"]} /></Suspense>
+      <InventoryClient
       schoolName={schoolName}
       items={(items as never[]) || []}
       movements={(movements as never[]) || []}
       students={mergedStudents}
     />
+    </>
   );
 }
 
 export default function InventoryPage() {
   return (
     <div className="space-y-6 p-6">
+      <Suspense fallback={null}><RoleGate allowed={ROUTE_ACCESS["/inventory"]} /></Suspense>
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Store Inventory & Parent Portal</h1>
         <p className="text-sm text-muted-foreground">
@@ -66,3 +72,6 @@ export default function InventoryPage() {
     </div>
   );
 }
+
+
+

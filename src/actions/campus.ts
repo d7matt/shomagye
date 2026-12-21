@@ -77,7 +77,7 @@ export async function upsertStaffMember(formData: FormData) {
 
 export async function toggleDutyAssignment(staffId: string, duty: string) {
   const role = await getRole();
-  if (!role || !['Director', 'Headteacher'].includes(role)) {
+  if (!role || !['director', 'headteacher', 'super_admin'].includes(role)) {
     return { error: "Unauthorized" };
   }
 
@@ -123,7 +123,7 @@ export async function saveStudentAttendanceBatch(attendance: Record<string, unkn
     if (recordDate && recordDate > todayEAT) {
       return { error: "Cannot record attendance for a future date." };
     }
-    if (recordDate && recordDate < todayEAT && role !== 'director') {
+    if (recordDate && recordDate < todayEAT && !['director', 'super_admin'].includes(role)) {
       return { error: "Only the Director can modify prior-date attendance." };
     }
   }
@@ -149,7 +149,7 @@ export async function saveStudentAttendanceBatch(attendance: Record<string, unkn
 
 export async function amendStudentAttendance(attendanceId: string, data: Record<string, unknown>, reason: string) {
   const role = await getRole();
-  if (role !== 'Director') return { error: "Unauthorized" };
+  if (!role || !['director', 'super_admin'].includes(role)) return { error: "Unauthorized" };
   if (!reason || reason.length < 5) return { error: "A valid reason is required for amendments" };
 
   const supabase = await createClient();
@@ -286,3 +286,4 @@ export async function updateStaffRole(staffId: string, newRole: string) {
   revalidatePath("/staff");
   return { success: true };
 }
+

@@ -1,9 +1,11 @@
-﻿import { Suspense } from "react";
+import { Suspense } from "react";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { AcademicsClient } from "@/components/academics-client";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import { RoleGate } from "@/components/role-gate";
+import { ROUTE_ACCESS } from "@/lib/auth/roles";
 async function AcademicsContent() {
   await connection();
   const supabase = await createClient();
@@ -42,7 +44,9 @@ async function AcademicsContent() {
   };
 
   return (
-    <AcademicsClient
+    <>
+      <Suspense fallback={null}><RoleGate allowed={ROUTE_ACCESS["/academics"]} /></Suspense>
+      <AcademicsClient
       schoolName={schoolName}
       students={(students as never[]) || []}
       subjects={(subjects as never[]) || []}
@@ -50,12 +54,14 @@ async function AcademicsContent() {
       invoices={(invoices as never[]) || []}
       settings={typedSettings}
     />
+    </>
   );
 }
 
 export default function AcademicsPage() {
   return (
     <div className="space-y-6 p-6">
+      <Suspense fallback={null}><RoleGate allowed={ROUTE_ACCESS["/academics"]} /></Suspense>
       <div className="print:hidden">
         <h1 className="text-3xl font-bold tracking-tight">Academics & Report Cards</h1>
         <p className="text-sm text-muted-foreground">
@@ -79,3 +85,6 @@ export default function AcademicsPage() {
     </div>
   );
 }
+
+
+

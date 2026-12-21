@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
-const ALLOWED_ROLES = ["director", "headteacher", "bursar", "accountant"];
+const ALLOWED_ROLES = ["director", "headteacher", "bursar", "accountant", "super_admin"];
 const APPROVER_ROLES = ["director", "super_admin"];
 
 async function requireAuth() {

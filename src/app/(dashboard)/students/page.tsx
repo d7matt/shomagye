@@ -3,7 +3,9 @@ import { connection } from "next/server";
 import { StudentsClient } from "@/components/students-client";
 import { createClient } from "@/lib/supabase/server";
 import { Skeleton } from "@/components/ui/skeleton";
-
+
+import { RoleGate } from "@/components/role-gate";
+import { ROUTE_ACCESS } from "@/lib/auth/roles";
 async function StudentsContent() {
   await connection();
   const supabase = await createClient();
@@ -17,16 +19,20 @@ async function StudentsContent() {
   const boarding = students?.filter(s => s.residency === 'boarding').length || 0;
   
   return (
-    <StudentsClient 
+    <>
+      <Suspense fallback={null}><RoleGate allowed={ROUTE_ACCESS["/students"]} /></Suspense>
+      <StudentsClient 
       initialStudents={students || []} 
       kpis={{ total, day, boarding }}
     />
+    </>
   );
 }
 
 export default function StudentsPage() {
   return (
     <div className="space-y-6 p-6">
+      <Suspense fallback={null}><RoleGate allowed={ROUTE_ACCESS["/students"]} /></Suspense>
       <h1 className="text-3xl font-bold tracking-tight">Students</h1>
       <Suspense fallback={
         <div className="space-y-6">
@@ -41,3 +47,6 @@ export default function StudentsPage() {
     </div>
   );
 }
+
+
+
